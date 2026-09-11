@@ -38,6 +38,26 @@ chamada de rede do painel e é opcional: se a rede bloquear, as demais funções
 continuam. Os botões de SIRIC, Relacionamento CAIXA e Painel SIGA apenas
 abrem a URL interna e copiam o CNPJ, sem trocar dados.
 
+### Ações rápidas do dia a dia (v7.2)
+
+Telefone da base vira ponto de contato. Ao passar o mouse sobre a célula
+aparece uma faixa com WhatsApp, ligar e copiar. O WhatsApp abre a conversa
+com a mensagem já escrita, usando a saudação da hora, o nome do gerente, a
+agência e o nome da empresa.
+
+A leitura do número trata os casos que aparecem na planilha real: mais de um
+número na mesma célula, prefixo +55, DDD entre parênteses, 0 de operadora.
+Quando há celular e fixo juntos, o WhatsApp vai para o celular. Números
+0800, 0300, 0500 e 0900 ficam só com ligar e copiar. DDD inexistente e
+número curto demais são descartados.
+
+O follow-up ganhou registro rápido: sete frases prontas com prazo de retorno
+já sugerido, mais os prazos avulsos de hoje a 30 dias. O que antes era
+digitar ação e escolher data virou dois cliques.
+
+Atalhos: `/` ou `Ctrl+K` levam o cursor para a busca da base de qualquer
+lugar da tela, `Esc` limpa a busca.
+
 ### Relatório de Resultados (v7.1)
 
 Botão "📈 Relatório" na barra superior, disponível depois de conectar a

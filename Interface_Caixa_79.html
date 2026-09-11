@@ -1227,6 +1227,17 @@ tbody tr:hover .cli-cell .fubtn{opacity:1;}
    Adicione um novo objeto no TOPO do array a cada atualização.
    =================================================================== */
 const CHANGELOG=[
+  {ver:'v7.2',data:'2026-09-11',tipo:'Novo',titulo:'⚡ Contato em 1 clique e follow-up em 2 cliques',itens:[
+    'Passe o mouse sobre qualquer telefone da base: aparece uma faixa com WhatsApp, ligar e copiar, encostada na célula.',
+    'O WhatsApp abre a conversa já com a mensagem escrita — saudação conforme a hora, seu nome, sua agência e o nome da empresa. Dá para editar antes de enviar.',
+    'Quando a célula tem mais de um número, o painel escolhe sozinho o celular para o WhatsApp; se houver mais de um celular, abre um menu para você escolher.',
+    'Números 0800, 0300, 0500 e 0900 aparecem só com “ligar” e “copiar”, porque não recebem WhatsApp. Números inválidos e DDD inexistente são ignorados.',
+    'Os itens do Follow-up ganharam botão de WhatsApp, ao lado de Avaliar Empresa e Relacionamento.',
+    'A janelinha de follow-up ganhou “Registro rápido”: sete frases prontas (liguei e não atendeu, falei e vai avaliar, mandei WhatsApp, enviei proposta, visita agendada, fechou negócio, sem interesse agora), cada uma já com o prazo de retorno sugerido.',
+    'Ao lado, os prazos avulsos: Hoje, +2d, +1sem, +15d e +30d.',
+    'Atalhos de teclado: “/” ou Ctrl+K põem o cursor na busca de qualquer lugar da tela, e Esc limpa a busca.',
+    'WhatsApp e ligações entram no histórico de uso do painel.'
+  ]},
   {ver:'v7.1',data:'2026-09-11',tipo:'Novo',titulo:'📈 Relatório de Resultados — evidência do trabalho na carteira',itens:[
     'Novo botão “📈 Relatório” na barra superior (aparece depois de conectar a planilha). Ele consolida, em uma página só, o que foi trabalhado no painel, a qualidade da base, os números da carteira e o quadro de metas.',
     'Quatro recortes de período: 7, 30 e 90 dias ou todo o histórico. Dá para trocar a carteira analisada sem sair da tela.',
@@ -4875,6 +4886,388 @@ body.connected #btnRelat{display:inline-flex;}
     criarBotao();
   },800);
   setTimeout(function(){clearInterval(tent);},30000);
+})();
+</script>
+
+
+<!-- ==============================================================
+     ⚡ AÇÕES RÁPIDAS — tira cliques do dia a dia da carteira PJ
+     1. Telefone vira botão: WhatsApp, ligar e copiar direto na célula
+        e nos itens do Follow-up.
+     2. Follow-up com registro em 2 cliques (frases prontas + prazos).
+     3. Atalhos de teclado para a busca da base.
+     ============================================================== -->
+<style>
+/* --- contato no telefone: faixa flutuante no hover ---
+   A célula tem largura fixa e overflow:hidden, então os botões não cabem
+   dentro dela. A faixa é position:fixed e encosta na borda direita da célula. */
+.telok{color:var(--azul)!important;text-decoration:underline dotted rgba(0,102,179,.45);text-underline-offset:2px;}
+.telstrip{position:fixed;z-index:145;display:none;align-items:center;gap:3px;padding:2px 4px;border-radius:8px;
+  background:#fff;border:1px solid var(--linha);box-shadow:0 6px 18px rgba(8,37,68,.18);}
+.telstrip.show{display:flex;}
+.telbtn{border:1px solid var(--linha);background:#fff;border-radius:6px;cursor:pointer;font-size:12px;line-height:1.5;padding:1px 6px;color:var(--azul);}
+.telbtn:hover{background:var(--claro);}
+.telbtn.wa{color:#128C7E;border-color:#bfe3dc;}
+.telbtn.wa:hover{background:#128C7E;color:#fff;}
+.telbtn.done{color:var(--ok);border-color:#bfe6cf;}
+/* menu quando a célula tem mais de um número */
+.telmenu{position:fixed;z-index:140;background:#fff;border:1px solid var(--linha);border-radius:10px;box-shadow:0 14px 34px rgba(8,37,68,.22);padding:6px;min-width:186px;}
+.telmenu button{display:flex;width:100%;align-items:center;gap:8px;border:none;background:transparent;font-family:var(--fonte);font-size:12.5px;color:var(--navy);padding:7px 9px;border-radius:7px;cursor:pointer;text-align:left;}
+.telmenu button:hover{background:var(--claro);}
+.telmenu .tm-h{font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--cinza);padding:4px 9px 6px;}
+/* --- atalhos do follow-up --- */
+.fq-wrap{margin:2px 0 10px;}
+.fq-tt{font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--cinza);margin-bottom:5px;}
+.fq-chips{display:flex;flex-wrap:wrap;gap:5px;}
+.fq-chip{border:1px solid var(--linha);background:#fff;border-radius:999px;font-family:var(--fonte);font-size:11.5px;font-weight:600;color:var(--navy);padding:4px 10px;cursor:pointer;white-space:nowrap;}
+.fq-chip:hover{background:var(--azul);border-color:var(--azul);color:#fff;}
+.fq-chip.d{color:var(--oceano);font-variant-numeric:tabular-nums;}
+.fq-chip.d:hover{background:var(--oceano);border-color:var(--oceano);color:#fff;}
+/* --- dica de atalho na busca --- */
+.kbdhint{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:700;color:#9fb3c6;border:1px solid var(--linha);border-radius:5px;padding:1px 5px;background:#fff;pointer-events:none;}
+.searchwrap{position:relative;display:inline-flex;}
+</style>
+<script>
+(function(){
+  var TELKEYS=['telefone','tel2','tel3'];
+  var MENU=null;
+
+  /* ---------------- números de telefone ---------------- */
+  /* Uma célula costuma trazer mais de um número: "12 3921-1000 / 12 99999-8888". */
+  var DDD=/^(1[1-9]|2[1247-9]|3[1-8]|4[1-9]|5[1345]|6[1-9]|7[1345799]|8[1-9]|9[1-9])/;
+  var ESPECIAL=/^0(800|300|500|900)/;
+  /* devolve [{d:dígitos, tipo:'cel'|'fixo'|'especial'}] */
+  function numeros(txt){
+    if(!txt)return [];
+    var partes=String(txt).split(/[\/;,]|\s+e\s+/i),out=[],vistos={};
+    partes.forEach(function(p){
+      var d=String(p).replace(/\D/g,'');
+      if(!d)return;
+      if(ESPECIAL.test(d)){                                  /* 0800, 0300, 0500, 0900 */
+        if(d.length<10||d.length>11)return;
+        if(vistos[d])return;vistos[d]=1;
+        out.push({d:d,tipo:'especial'});return;
+      }
+      if(d.length===13&&d.slice(0,2)==='55')d=d.slice(2);     /* veio com país */
+      if(d.length===12&&d.slice(0,2)==='55')d=d.slice(2);
+      if(d.length===11&&d[0]==='0')d=d.slice(1);              /* 0xx de operadora */
+      if(d.length!==10&&d.length!==11)return;
+      if(!DDD.test(d))return;                                 /* DDD inexistente */
+      if(d.length===11&&d[2]!=='9')return;                    /* 11 dígitos só com o 9 do celular */
+      if(vistos[d])return;vistos[d]=1;
+      out.push({d:d,tipo:(d.length===11?'cel':'fixo')});
+    });
+    return out;
+  }
+  /* melhor número para WhatsApp: celular primeiro */
+  function paraWhats(lista){
+    var cels=lista.filter(function(x){return x.tipo==='cel';});
+    if(cels.length)return cels;
+    return lista.filter(function(x){return x.tipo==='fixo';});
+  }
+  function comPais(d){return '55'+d;}
+  function bonito(d){
+    if(ESPECIAL.test(d))return d.replace(/^(\d{4})(\d{3})(\d+)$/,'$1 $2 $3');
+    if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);
+    if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);
+    return d;
+  }
+  function icone(t){return t==='cel'?'📱':(t==='especial'?'📠':'☎️');}
+
+  /* ---------------- mensagem inicial do WhatsApp ---------------- */
+  function primeiroNome(razao){
+    var s=String(razao||'').replace(/\s+(LTDA|ME|EPP|EIRELI|S\/?A|SA|MEI)\b.*$/i,'').trim();
+    return s||'';
+  }
+  function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':(h<18?'Boa tarde':'Boa noite');}
+  function mensagem(r){
+    var ag='';try{ag=getAgencia()||'';}catch(e){}
+    var eu='';try{eu=USER||'';}catch(e){}
+    var emp=primeiroNome(r&&r.cliente);
+    return saudacao()+'! Aqui é '+(eu||'da CAIXA')+
+           (ag?(', da '+ag):', da CAIXA')+'. '+
+           (emp?('Falo com a '+emp+'? '):'')+
+           'Estou entrando em contato para falar sobre a conta da empresa e o que a CAIXA pode fazer por ela. Consegue falar agora?';
+  }
+
+  /* ---------------- ações ---------------- */
+  function abrirWhats(d,r){
+    var url='https://wa.me/'+comPais(d)+'?text='+encodeURIComponent(mensagem(r));
+    window.open(url,'_blank','noopener,noreferrer');
+    try{pushLog('whatsapp',(r&&r.cliente||'')+' · '+bonito(d));}catch(e){}
+    try{toast('WhatsApp aberto · '+bonito(d));}catch(e){}
+  }
+  function ligar(d,r){
+    try{window.location.href=ESPECIAL.test(d)?('tel:'+d):('tel:+'+comPais(d));}catch(e){}
+    try{pushLog('ligacao',(r&&r.cliente||'')+' · '+bonito(d));}catch(e){}
+    try{toast('Discando '+bonito(d)+'…');}catch(e){}
+  }
+  function copiar(d){
+    try{copyTextSafe(d);}catch(e){}
+    try{toast('Telefone copiado: '+bonito(d));}catch(e){}
+  }
+
+  /* ---------------- menu para célula com vários números ---------------- */
+  function fecharMenu(){if(MENU){MENU.remove();MENU=null;document.removeEventListener('mousedown',menuFora,true);}}
+  function menuFora(e){if(MENU&&!MENU.contains(e.target))fecharMenu();}
+  function abrirMenu(anchor,lista,r,acao){
+    fecharMenu();
+    var m=document.createElement('div');m.className='telmenu';
+    var tt=acao==='wa'?'Enviar WhatsApp para':'Ligar para';
+    m.innerHTML='<div class="tm-h">'+tt+'</div>'+lista.map(function(x,i){
+      return '<button data-i="'+i+'">'+icone(x.tipo)+' '+bonito(x.d)+'</button>';
+    }).join('');
+    document.body.appendChild(m);
+    var rc=anchor.getBoundingClientRect(),mw=m.offsetWidth,mh=m.offsetHeight;
+    var left=Math.min(rc.left,window.innerWidth-mw-8),top=rc.bottom+4;
+    if(top+mh>window.innerHeight-8)top=Math.max(8,rc.top-mh-4);
+    m.style.left=Math.max(8,left)+'px';m.style.top=top+'px';
+    m.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click',function(ev){
+        ev.stopPropagation();var d=lista[+b.dataset.i].d;fecharMenu();
+        (acao==='wa')?abrirWhats(d,r):ligar(d,r);
+      });
+    });
+    MENU=m;setTimeout(function(){document.addEventListener('mousedown',menuFora,true);},0);
+  }
+
+  /* ---------------- marcação das células com telefone válido ---------------- */
+  function decorar(){
+    var tb=document.getElementById('tbody');if(!tb)return;
+    TELKEYS.forEach(function(k){
+      tb.querySelectorAll('td[data-k="'+k+'"]').forEach(function(td){
+        if(td._tel)return;td._tel=1;
+        if(td.querySelector('.celledit'))return;
+        var lista=numeros(td.getAttribute('title')||td.textContent);
+        if(!lista.length)return;
+        td._nums=lista;
+        td.classList.add('telok');
+      });
+    });
+  }
+
+  /* ---------------- faixa de ações (fora da célula, sem corte) ---------------- */
+  var STRIP=null,STRIP_TD=null,STRIP_OFF=null;
+  function criarStrip(){
+    if(STRIP)return STRIP;
+    STRIP=document.createElement('div');STRIP.className='telstrip';
+    STRIP.innerHTML='<button type="button" class="telbtn wa" title="Abrir WhatsApp com mensagem já escrita">💬</button>'
+      +'<button type="button" class="telbtn lig" title="Ligar">📞</button>'
+      +'<button type="button" class="telbtn cop" title="Copiar o número">⧉</button>';
+    document.body.appendChild(STRIP);
+    STRIP.addEventListener('mouseenter',function(){clearTimeout(STRIP_OFF);});
+    STRIP.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('.telbtn');if(!b||!STRIP_TD)return;
+      e.stopPropagation();e.preventDefault();
+      var lista=STRIP_TD._nums||[];if(!lista.length)return;
+      var r=linhaDe(STRIP_TD);
+      if(b.classList.contains('wa')){
+        var zap=paraWhats(lista);
+        if(!zap.length){try{toast('Nenhum número aceita WhatsApp nesta célula.');}catch(_){}return;}
+        if(zap.length>1)abrirMenu(b,zap,r,'wa');else abrirWhats(zap[0].d,r);
+      }else if(b.classList.contains('lig')){
+        if(lista.length>1)abrirMenu(b,lista,r,'tel');else ligar(lista[0].d,r);
+      }else{
+        copiar(lista[0].d);
+        b.classList.add('done');b.textContent='✓';
+        setTimeout(function(){b.classList.remove('done');b.textContent='⧉';},1200);
+      }
+    });
+    return STRIP;
+  }
+  function mostrarStrip(td){
+    var lista=td._nums;if(!lista||!lista.length)return;
+    clearTimeout(STRIP_OFF);
+    var st=criarStrip();STRIP_TD=td;
+    var zap=paraWhats(lista);
+    var wa=st.querySelector('.wa'),lg=st.querySelector('.lig'),cp=st.querySelector('.cop');
+    wa.style.display=zap.length?'':'none';
+    if(zap.length)wa.title=(zap.length>1?'WhatsApp · escolher entre '+zap.length+' números':'Abrir WhatsApp com '+bonito(zap[0].d)+' e mensagem já escrita');
+    lg.title=(lista.length>1?'Ligar · escolher entre '+lista.length+' números':'Ligar para '+bonito(lista[0].d));
+    cp.title='Copiar '+bonito(lista[0].d);
+    st.classList.add('show');
+    var rc=td.getBoundingClientRect(),sw=st.offsetWidth,sh=st.offsetHeight;
+    /* encosta na borda direita por fora, para não tapar o número */
+    var left=rc.right-6;
+    if(left+sw>window.innerWidth-6)left=rc.left-sw+6;   /* última coluna: vai para a esquerda */
+    if(left<4)left=4;
+    if(left+sw>window.innerWidth-4)left=window.innerWidth-sw-4;
+    st.style.left=Math.round(left)+'px';
+    st.style.top=Math.round(rc.top+(rc.height-sh)/2)+'px';
+    document.addEventListener('mousemove',vigia,true);
+  }
+  function esconderStrip(){
+    clearTimeout(STRIP_OFF);
+    STRIP_OFF=setTimeout(function(){
+      if(STRIP)STRIP.classList.remove('show');
+      STRIP_TD=null;
+      document.removeEventListener('mousemove',vigia,true);
+    },160);
+  }
+  /* A faixa encosta na célula e pode ficar sob o cursor, o que torna
+     mouseout/relatedTarget pouco confiável. Decide pela posição do ponteiro. */
+  function dentro(rc,x,y,folga){
+    return x>=rc.left-folga&&x<=rc.right+folga&&y>=rc.top-folga&&y<=rc.bottom+folga;
+  }
+  function vigia(e){
+    if(!STRIP_TD||!STRIP)return;
+    var x=e.clientX,y=e.clientY;
+    if(dentro(STRIP_TD.getBoundingClientRect(),x,y,2))  {clearTimeout(STRIP_OFF);return;}
+    if(dentro(STRIP.getBoundingClientRect(),x,y,8))     {clearTimeout(STRIP_OFF);return;}
+    if(MENU&&dentro(MENU.getBoundingClientRect(),x,y,8)){clearTimeout(STRIP_OFF);return;}
+    esconderStrip();
+  }
+
+  function linhaDe(el){
+    try{
+      var tr=el.closest('tr');if(!tr)return null;
+      var ev={target:el};
+      return rowFromEvent(ev);
+    }catch(e){return null;}
+  }
+
+  function ligarTabela(){
+    var tb=document.getElementById('tbody');if(!tb||tb._telbind)return;tb._telbind=true;
+    tb.addEventListener('mouseover',function(e){
+      var td=e.target.closest&&e.target.closest('td.telok');
+      if(!td){return;}
+      if(td===STRIP_TD){clearTimeout(STRIP_OFF);return;}
+      mostrarStrip(td);
+    });
+    tb.addEventListener('mouseleave',function(){esconderStrip();});
+  }
+
+  /* ---------------- contato também no Follow-up ---------------- */
+  function decorarFollow(){
+    var wrap=document.getElementById('followWrap');if(!wrap)return;
+    wrap.querySelectorAll('.fu-item').forEach(function(it){
+      if(it._tel)return;it._tel=1;
+      var act=it.querySelector('.fu-act');if(!act)return;
+      var btn=act.querySelector('.fu-btn[data-l][data-r]');if(!btn)return;
+      var lb=btn.dataset.l,rw=+btn.dataset.r,r=null;
+      try{r=(DATA[lb]||[]).filter(function(x){return x._row===rw;})[0];}catch(e){}
+      if(!r)return;
+      var zap=paraWhats(numeros([r.telefone,r.tel2,r.tel3].filter(Boolean).join(' / ')));
+      if(!zap.length)return;
+      var b=document.createElement('button');
+      b.className='fu-btn ok';b.type='button';b.innerHTML='💬 WhatsApp';
+      b.title='Abrir WhatsApp com '+bonito(zap[0].d)+' e mensagem já escrita';
+      b.addEventListener('click',function(e){e.stopPropagation();abrirWhats(zap[0].d,r);});
+      act.insertBefore(b,act.firstChild);
+    });
+  }
+
+  /* ---------------- follow-up: registro em 2 cliques ---------------- */
+  var FRASES=[
+    ['☎️ Liguei, não atendeu','Liguei, não atendeu. Tentar de novo.',2],
+    ['☎️ Falei, vai avaliar','Falei com o cliente, ficou de avaliar e retornar.',7],
+    ['💬 Mandei WhatsApp','Mensagem enviada pelo WhatsApp, aguardando resposta.',3],
+    ['📄 Enviei proposta','Proposta enviada. Cobrar retorno.',7],
+    ['📅 Visita agendada','Visita agendada com o cliente.',15],
+    ['🤝 Fechou negócio','Negócio fechado. Acompanhar implantação e usar para ampliar carteira.',30],
+    ['🚫 Sem interesse agora','Sem interesse no momento. Retomar mais para frente.',90]
+  ];
+  var PRAZOS=[['Hoje',0],['+2d',2],['+1sem',7],['+15d',15],['+30d',30]];
+
+  function maisDias(n){
+    var d=new Date();d.setDate(d.getDate()+n);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function injetarAtalhos(pop){
+    if(!pop||pop._fq)return;pop._fq=1;
+    var ta=pop.querySelector('#fuAcao'),dt=pop.querySelector('#fuData');
+    if(!ta||!dt)return;
+    var box=document.createElement('div');box.className='fq-wrap';
+    box.innerHTML='<div class="fq-tt">Registro rápido</div><div class="fq-chips">'
+      +FRASES.map(function(f,i){return '<button type="button" class="fq-chip" data-f="'+i+'">'+f[0]+'</button>';}).join('')
+      +'</div><div class="fq-tt" style="margin-top:9px">Voltar a falar em</div><div class="fq-chips">'
+      +PRAZOS.map(function(p,i){return '<button type="button" class="fq-chip d" data-p="'+i+'">'+p[0]+'</button>';}).join('')
+      +'</div>';
+    /* entra logo acima do campo "Próxima ação" */
+    var lbl=ta.previousElementSibling;
+    pop.insertBefore(box,lbl||ta);
+    box.querySelectorAll('[data-f]').forEach(function(b){
+      b.addEventListener('click',function(e){
+        e.stopPropagation();var f=FRASES[+b.dataset.f];
+        ta.value=f[1];dt.value=maisDias(f[2]);ta.focus();
+      });
+    });
+    box.querySelectorAll('[data-p]').forEach(function(b){
+      b.addEventListener('click',function(e){
+        e.stopPropagation();dt.value=maisDias(PRAZOS[+b.dataset.p][1]);
+      });
+    });
+    /* o pop cresceu: recoloca dentro da tela */
+    var rc=pop.getBoundingClientRect();
+    if(rc.bottom>window.innerHeight-8)pop.style.top=Math.max(8,window.innerHeight-rc.height-8)+'px';
+  }
+
+  /* ---------------- atalhos de teclado ---------------- */
+  function ligarTeclado(){
+    if(document._kbAg)return;document._kbAg=true;
+    document.addEventListener('keydown',function(e){
+      var alvo=e.target,tag=(alvo&&alvo.tagName||'').toUpperCase();
+      var digitando=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(alvo&&alvo.isContentEditable));
+      var s=document.getElementById('search');
+      if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')){
+        if(!s)return;e.preventDefault();s.focus();s.select();return;
+      }
+      if(e.key==='/'&&!digitando){
+        if(!s)return;e.preventDefault();s.focus();s.select();return;
+      }
+      if(e.key==='Escape'&&s&&alvo===s&&s.value){
+        s.value='';try{renderTable();renderDash();}catch(_){}
+        try{toast('Busca limpa.');}catch(_){}
+      }
+    });
+    var s=document.getElementById('search');
+    if(s&&!s._hint&&s.parentElement){
+      s._hint=1;
+      var w=document.createElement('span');w.className='searchwrap';
+      s.parentElement.insertBefore(w,s);w.appendChild(s);
+      var k=document.createElement('span');k.className='kbdhint';k.textContent='/';
+      k.title='Atalho: pressione / (ou Ctrl+K) em qualquer lugar para buscar. Esc limpa.';
+      w.appendChild(k);
+      s.style.paddingRight='28px';
+      s.addEventListener('focus',function(){k.style.display='none';});
+      s.addEventListener('blur',function(){if(!s.value)k.style.display='';});
+    }
+  }
+
+  /* ---------------- amarra tudo aos redesenhos do painel ---------------- */
+  function envolver(nome,depois){
+    var orig=window[nome];
+    if(typeof orig!=='function'||orig._ag)return;
+    var novo=function(){var out=orig.apply(this,arguments);try{depois();}catch(e){}return out;};
+    novo._ag=1;window[nome]=novo;
+  }
+
+  function sumir(){
+    clearTimeout(STRIP_OFF);
+    if(STRIP)STRIP.classList.remove('show');
+    STRIP_TD=null;
+    document.removeEventListener('mousemove',vigia,true);
+    fecharMenu();
+  }
+
+  function iniciar(){
+    envolver('renderTable',function(){sumir();ligarTabela();decorar();});
+    envolver('renderFollow',decorarFollow);
+    envolver('openFollowPop',function(){injetarAtalhos(document.querySelector('.fupop'));});
+    ligarTabela();decorar();decorarFollow();ligarTeclado();
+  }
+
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
+  else iniciar();
+
+  /* a tabela é criada só depois de conectar a planilha: segue tentando por um tempo */
+  var t=setInterval(function(){
+    try{ligarTabela();decorar();ligarTeclado();}catch(e){}
+  },900);
+  setTimeout(function(){clearInterval(t);},120000);
+  window.addEventListener('scroll',sumir,true);
+  window.addEventListener('resize',sumir);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')sumir();});
 })();
 </script>
 
