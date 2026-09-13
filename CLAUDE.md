@@ -21,7 +21,7 @@ disso, pergunte antes de decidir por conta própria.
 
 ## Plugins do Claude Code
 
-`.claude/settings.json` registra dois marketplaces e habilita um plugin de cada:
+`.claude/settings.json` registra três marketplaces e habilita um plugin de cada:
 
 - `superpowers`, do marketplace oficial da Anthropic
   (`anthropics/claude-plugins-official`): skills de brainstorming,
@@ -30,6 +30,15 @@ disso, pergunte antes de decidir por conta própria.
   "modo dev preguiçoso" (YAGNI, biblioteca padrão primeiro, sem abstrações não
   solicitadas) via hooks de `SessionStart`, `SubagentStart` e
   `UserPromptSubmit`.
+- `caveman`, do marketplace `JuliusBrussee/caveman`: modo de comunicação
+  ultracomprimida, que corta tokens de saída falando de forma telegráfica. Usa
+  hooks de `SessionStart` e `UserPromptSubmit`.
+
+Os três empurram estilos diferentes ao mesmo tempo: `superpowers` pede TDD e
+revisão por subagentes, enquanto `ponytail` e `caveman` pedem brevidade. Além
+disso, `caveman` altera radicalmente o estilo de saída e pode entrar em conflito
+com a instrução de responder em português. Se o comportamento ficar estranho,
+desabilite um de cada vez em `enabledPlugins` para isolar a causa.
 
 Duas consequências práticas:
 
