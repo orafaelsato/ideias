@@ -21,10 +21,15 @@ disso, pergunte antes de decidir por conta própria.
 
 ## Plugins do Claude Code
 
-`.claude/settings.json` registra o marketplace oficial da Anthropic
-(`anthropics/claude-plugins-official`) e habilita o plugin `superpowers`, que
-adiciona skills de brainstorming, desenvolvimento orientado a subagentes,
-depuração sistemática e TDD.
+`.claude/settings.json` registra dois marketplaces e habilita um plugin de cada:
+
+- `superpowers`, do marketplace oficial da Anthropic
+  (`anthropics/claude-plugins-official`): skills de brainstorming,
+  desenvolvimento orientado a subagentes, depuração sistemática e TDD.
+- `ponytail`, do marketplace `DietrichGebert/ponytail`: injeta instruções de
+  "modo dev preguiçoso" (YAGNI, biblioteca padrão primeiro, sem abstrações não
+  solicitadas) via hooks de `SessionStart`, `SubagentStart` e
+  `UserPromptSubmit`.
 
 Duas consequências práticas:
 
