@@ -17,11 +17,18 @@
         "source": "github",
         "repo": "JuliusBrussee/caveman"
       }
+    },
+    "leandro-plugins-registry": {
+      "source": {
+        "source": "github",
+        "repo": "leandrosilvaferreira/claude-plugins-registry"
+      }
     }
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
     "ponytail@ponytail": true,
-    "caveman@caveman": true
+    "caveman@caveman": true,
+    "aia-harness@leandro-plugins-registry": true
   }
 }

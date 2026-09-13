@@ -28,7 +28,7 @@ on one, ask before deciding alone.
 
 ## Claude Code plugins
 
-`.claude/settings.json` registers three marketplaces and enables one plugin from
+`.claude/settings.json` registers four marketplaces and enables one plugin from
 each:
 
 - `superpowers`, from Anthropic's official marketplace
@@ -40,6 +40,15 @@ each:
 - `caveman`, from `JuliusBrussee/caveman`: ultra-compressed communication mode
   that cuts output tokens by speaking telegraphically. Uses `SessionStart` and
   `UserPromptSubmit` hooks.
+- `aia-harness`, from `leandro-plugins-registry`
+  (repo `leandrosilvaferreira/claude-plugins-registry`): scans a project and
+  scaffolds a full Claude Code harness — hooks, skills, agents, rules, settings,
+  MCPs, worktree config, and per-domain CLAUDE.md files. Its `SessionStart` hook
+  shells out to the `claude` binary and runs `plugin marketplace update` plus
+  `plugin update`, so this plugin **updates itself without asking**. Its
+  `/aia-harness:init` command generates files in the project and can overwrite
+  this file and `.claude/settings.json` — run it deliberately, on a clean git
+  tree, and review the diff.
 
 These push competing styles at the same time: `superpowers` asks for TDD and
 subagent review, while `ponytail` and `caveman` ask for brevity. `caveman` also
