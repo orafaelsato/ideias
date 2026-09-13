@@ -1,70 +1,76 @@
 # ideias
 
-## Idioma
+## Language
 
-Responda sempre em português do Brasil. Isso vale para explicações, mensagens de
-commit, descrições de pull request e comentários no código.
+Work in English, report in Brazilian Portuguese.
 
-## Estado do repositório
+- **Chat replies to the user**: Brazilian Portuguese.
+- **Everything committed to the repository**: English. That covers commit
+  messages, pull request titles and descriptions, code, identifiers, code
+  comments, and documentation — this file included.
 
-Este repositório está no começo. Hoje ele contém apenas:
+Read English sources directly; do not translate them just to work with them.
+Translate at the last step, when reporting back.
+
+## Repository state
+
+This repository is at its very beginning. It currently holds only:
 
 ```
-README.md            # somente o título
-CLAUDE.md            # este arquivo
-.claude/settings.json # marketplace e plugins do Claude Code
+README.md             # title only
+CLAUDE.md             # this file
+.claude/settings.json # Claude Code marketplaces and plugins
 ```
 
-Não há código, dependências, build, testes ou linter. Nenhuma linguagem foi
-escolhida ainda. Não presuma que exista uma stack — se uma tarefa depender
-disso, pergunte antes de decidir por conta própria.
+There is no code, no dependencies, no build, no tests, and no linter. No
+language has been chosen yet. Do not assume a stack exists — if a task depends
+on one, ask before deciding alone.
 
-## Plugins do Claude Code
+## Claude Code plugins
 
-`.claude/settings.json` registra três marketplaces e habilita um plugin de cada:
+`.claude/settings.json` registers three marketplaces and enables one plugin from
+each:
 
-- `superpowers`, do marketplace oficial da Anthropic
-  (`anthropics/claude-plugins-official`): skills de brainstorming,
-  desenvolvimento orientado a subagentes, depuração sistemática e TDD.
-- `ponytail`, do marketplace `DietrichGebert/ponytail`: injeta instruções de
-  "modo dev preguiçoso" (YAGNI, biblioteca padrão primeiro, sem abstrações não
-  solicitadas) via hooks de `SessionStart`, `SubagentStart` e
-  `UserPromptSubmit`.
-- `caveman`, do marketplace `JuliusBrussee/caveman`: modo de comunicação
-  ultracomprimida, que corta tokens de saída falando de forma telegráfica. Usa
-  hooks de `SessionStart` e `UserPromptSubmit`.
+- `superpowers`, from Anthropic's official marketplace
+  (`anthropics/claude-plugins-official`): skills for brainstorming,
+  subagent-driven development, systematic debugging, and TDD.
+- `ponytail`, from `DietrichGebert/ponytail`: injects "lazy senior dev mode"
+  instructions (YAGNI, stdlib first, no unrequested abstractions) through
+  `SessionStart`, `SubagentStart`, and `UserPromptSubmit` hooks.
+- `caveman`, from `JuliusBrussee/caveman`: ultra-compressed communication mode
+  that cuts output tokens by speaking telegraphically. Uses `SessionStart` and
+  `UserPromptSubmit` hooks.
 
-Os três empurram estilos diferentes ao mesmo tempo: `superpowers` pede TDD e
-revisão por subagentes, enquanto `ponytail` e `caveman` pedem brevidade. Além
-disso, `caveman` altera radicalmente o estilo de saída e pode entrar em conflito
-com a instrução de responder em português. Se o comportamento ficar estranho,
-desabilite um de cada vez em `enabledPlugins` para isolar a causa.
+These push competing styles at the same time: `superpowers` asks for TDD and
+subagent review, while `ponytail` and `caveman` ask for brevity. `caveman` also
+reshapes output style aggressively and may fight the Portuguese reporting rule
+above. If behavior gets strange, disable them one at a time in `enabledPlugins`
+to isolate the cause.
 
-Duas consequências práticas:
+Two practical consequences:
 
-- Os plugins carregam no início da sessão. Mudanças neste arquivo de settings só
-  valem a partir da próxima sessão.
-- Na primeira vez que abrir este repositório no CLI local, o Claude Code vai
-  pedir para confirmar a confiança na pasta. O marketplace só é registrado
-  depois disso.
+- Plugins load at session start. Changes to the settings file only take effect
+  from the next session on.
+- The first time this repository is opened in the local CLI, Claude Code asks
+  you to trust the folder. Marketplaces are only registered after that.
 
-## A preencher
+## To be filled in
 
-As seções abaixo ficam vazias de propósito. Preencha conforme o projeto tomar
-forma — um CLAUDE.md com informação inventada é pior que um incompleto.
+The sections below are intentionally empty. Fill them in as the project takes
+shape — a CLAUDE.md with invented information is worse than an incomplete one.
 
-### Propósito
+### Purpose
 
-<!-- O que este repositório guarda e para que serve. -->
+<!-- What this repository holds and what it is for. -->
 
-### Stack e estrutura
+### Stack and structure
 
-<!-- Linguagem, framework, organização das pastas. -->
+<!-- Language, framework, directory layout. -->
 
-### Comandos
+### Commands
 
-<!-- Como instalar dependências, rodar, testar e lintar. -->
+<!-- How to install dependencies, run, test, and lint. -->
 
-### Convenções
+### Conventions
 
-<!-- Estilo de código, padrão de commits, fluxo de branches. -->
+<!-- Code style, commit format, branching flow. -->
