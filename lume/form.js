@@ -11,6 +11,19 @@ function lumeValidate(email, city) {
 }
 window.lumeValidate = lumeValidate;
 
+// One POST, one shape: JSON body, rejected on anything but a 2xx so the
+// caller's catch covers a dead network and a refusing server alike.
+function lumePost(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r;
+  });
+}
+
 function lumeMark(field, invalid) {
   if (invalid) field.setAttribute('aria-invalid', 'true');
   else field.removeAttribute('aria-invalid');
@@ -44,6 +57,30 @@ document.getElementById('waitlist').addEventListener('submit', function (ev) {
     return;
   }
   lumeMark(consent, false);
-  // The actual send belongs to Task 5.
-  status.textContent = 'Pronto, você está na lista. Avisaremos quando o Lume abrir na sua cidade.';
+
+  // Nothing is cleared here, on either outcome: a failed send must leave what
+  // the person typed exactly where it was so a retry is one click.
+  status.textContent = 'Enviando…';
+  lumePost(window.LUME_ENDPOINT, { email: email.value.trim(), city: city.value.trim() })
+    .then(function () {
+      status.textContent = 'Pronto, você está na lista. Avisaremos quando o Lume abrir na sua cidade.';
+    })
+    .catch(function () {
+      status.textContent = 'Não conseguimos enviar agora. Tente de novo — o que você escreveu continua aqui.';
+    });
+});
+
+// The optional gender counter. It lives outside #waitlist and posts only the
+// bucket, so an answer can never be joined to an e-mail address.
+document.getElementById('contador-genero').addEventListener('click', function (ev) {
+  var botao = ev.target.closest('button[data-bucket]');
+  if (!botao) return;
+  var aviso = document.getElementById('contador-status');
+  lumePost(window.LUME_COUNTER, { bucket: botao.dataset.bucket })
+    .then(function () {
+      aviso.textContent = 'Obrigado. Sua resposta foi contada sem nenhuma ligação com seu e-mail.';
+    })
+    .catch(function () {
+      aviso.textContent = 'Não conseguimos registrar agora. Pode tentar de novo.';
+    });
 });

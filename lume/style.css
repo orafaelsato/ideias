@@ -148,6 +148,36 @@ button:hover{
   border-color:var(--ink);
 }
 
+/* The anonymous counter. Deliberately quieter than the submit button: the
+   answer is optional, and three accent blocks would outshout the one call to
+   action. The global :focus-visible outline reads against this background. */
+#contador-genero{
+  display:flex;
+  flex-wrap:wrap;
+  gap:0.75rem;
+  margin-block-start:1.5rem;
+}
+
+#contador-genero button{
+  margin-block-start:0;
+  color:var(--accent);
+  background:var(--base);
+  border-color:var(--ink-2);
+}
+
+#contador-genero button:hover{
+  color:var(--base);
+  background:var(--ink);
+  border-color:var(--ink);
+}
+
+#contador-status{
+  font-size:0.95rem;
+  color:var(--ink-2);
+}
+
+#contador-status:empty{margin:0;}
+
 #status{
   margin-block-start:1.1rem;
   font-size:0.95rem;
