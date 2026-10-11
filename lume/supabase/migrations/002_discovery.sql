@@ -1,5 +1,9 @@
 -- Discovery and matching. Helpers take only the other party and use
 -- auth.uid() for the caller, so they cannot be used to probe two strangers.
+-- Helpers live in schema private, which PostgREST does not expose.
+
+create schema private;
+grant usage on schema private to authenticated;
 
 create table public.blocks (
   blocker uuid not null references public.profiles(id) on delete cascade,
@@ -34,7 +38,7 @@ create table public.matches (
   unique (user_a, user_b)
 );
 
-create function public.is_blocked_with(other uuid) returns boolean
+create function private.is_blocked_with(other uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
@@ -44,7 +48,7 @@ as $$
   )
 $$;
 
-create function public.can_see(target uuid) returns boolean
+create function private.can_see(target uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select target <> auth.uid()
@@ -55,10 +59,10 @@ as $$
          and t.gender = any (v.interested_in)
          and v.gender = any (t.interested_in)
      )
-     and not is_blocked_with(target)
+     and not private.is_blocked_with(target)
 $$;
 
-create function public.match_partner(target_match bigint) returns uuid
+create function private.match_partner(target_match bigint) returns uuid
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select case when user_a = auth.uid() then user_b
@@ -66,7 +70,7 @@ as $$
   from matches where id = target_match
 $$;
 
-create function public.has_match_with(other uuid) returns boolean
+create function private.has_match_with(other uuid) returns boolean
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
@@ -74,10 +78,10 @@ as $$
     where m.user_a = least(auth.uid(), other)
       and m.user_b = greatest(auth.uid(), other)
       and p.status = 'ativo'
-  ) and not is_blocked_with(other)
+  ) and not private.is_blocked_with(other)
 $$;
 
-create function public.chat_open(target_match bigint) returns boolean
+create function private.chat_open(target_match bigint) returns boolean
 language sql stable security definer set search_path = public, pg_temp
 as $$
   select exists (
@@ -85,13 +89,16 @@ as $$
     where m.id = target_match
       and auth.uid() in (m.user_a, m.user_b)
       and m.a_wants_chat and m.b_wants_chat
-  ) and not is_blocked_with(match_partner(target_match))
+  ) and not private.is_blocked_with(private.match_partner(target_match))
+    and exists (select 1 from profiles p
+                where p.id = private.match_partner(target_match) and p.status = 'ativo')
 $$;
 
 create function public.likes_make_match() returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
+  perform pg_advisory_xact_lock(hashtextextended(least(new.from_user, new.to_user)::text || greatest(new.from_user, new.to_user)::text, 0));
   if exists (select 1 from likes where from_user = new.to_user and to_user = new.from_user) then
     insert into matches (user_a, user_b)
     values (least(new.from_user, new.to_user), greatest(new.from_user, new.to_user))
@@ -112,7 +119,7 @@ as $$
          t.answer_trust, t.answer_conversation, t.answer_sunday
   from profiles t
   where is_active()
-    and can_see(t.id)
+    and private.can_see(t.id)
     and not exists (select 1 from likes l where l.from_user = auth.uid() and l.to_user = t.id)
     and not exists (select 1 from passes p where p.from_user = auth.uid() and p.to_user = t.id)
   order by t.last_seen_at desc
@@ -135,7 +142,7 @@ as $$
   where is_active()
     and auth.uid() in (m.user_a, m.user_b)
     and p.status = 'ativo'
-    and not is_blocked_with(p.id)
+    and not private.is_blocked_with(p.id)
   order by m.created_at desc
 $$;
 
@@ -149,7 +156,7 @@ begin
    where id = target_match
      and auth.uid() in (user_a, user_b)
      and is_active()
-     and not is_blocked_with(match_partner(target_match));
+     and not private.is_blocked_with(private.match_partner(target_match));
   if not found then
     raise exception 'not_allowed';
   end if;
@@ -174,12 +181,14 @@ create policy likes_select_own on public.likes
   for select to authenticated using (from_user = auth.uid());
 create policy likes_insert on public.likes
   for insert to authenticated
-  with check (from_user = auth.uid() and public.is_active() and public.can_see(to_user));
+  with check (from_user = auth.uid() and public.is_active() and private.can_see(to_user));
 create policy passes_select_own on public.passes
   for select to authenticated using (from_user = auth.uid());
 create policy passes_insert on public.passes
   for insert to authenticated
-  with check (from_user = auth.uid() and public.is_active() and public.can_see(to_user));
+  with check (from_user = auth.uid() and public.is_active() and private.can_see(to_user));
 
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
+revoke execute on all functions in schema private from public, anon;
+grant execute on all functions in schema private to authenticated;

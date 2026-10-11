@@ -22,6 +22,9 @@ set request.jwt.claim.sub = :'beto';
 select test.ok((select array_agg(nickname order by n) from public.deck() with ordinality d(id, nickname, age, a1, a2, a3, n)) = '{Gina,Ana}', 'beto deck excludes the suspended person');
 select test.expect_error(format('insert into public.likes (from_user, to_user) values (%L, %L)', :'beto', :'caio'), '42501', 'like without mutual interest');
 select test.expect_error(format('insert into public.likes (from_user, to_user) values (%L, %L)', :'ana', :'beto'), '42501', 'like on behalf of someone else');
+select test.expect_error(format('insert into public.likes (from_user, to_user) values (%L, %L)', :'ana', :'gina'), '42501', 'like on behalf of someone else (visible target)');
+select test.expect_error(format('insert into public.passes (from_user, to_user) values (%L, %L)', :'ana', :'gina'), '42501', 'pass on behalf of someone else');
+select test.expect_error(format('insert into public.passes (from_user, to_user) values (%L, %L)', :'beto', :'caio'), '42501', 'pass without mutual interest');
 insert into public.passes (from_user, to_user) values (:'beto', :'gina');
 select test.ok((select array_agg(nickname) from public.deck()) = '{Ana}', 'passed person leaves the deck');
 insert into public.likes (from_user, to_user) values (:'beto', :'ana');
@@ -58,6 +61,7 @@ set request.jwt.claim.sub = :'gina';
 select test.ok((select count(*) from public.deck() where nickname = 'Hugo') = 0, 'a block hides in both directions');
 select test.ok((select count(*) from public.blocks) = 0, 'the blocked person does not see the block row');
 select test.expect_error(format('insert into public.likes (from_user, to_user) values (%L, %L)', :'gina', :'hugo'), '42501', 'like across a block');
+select test.expect_error(format('select public.is_blocked_with(%L)', :'hugo'), '42883', 'is_blocked_with is not in the API');
 set request.jwt.claim.sub = :'hugo';
 select test.ok((select count(*) from public.blocks) = 1, 'the blocker sees own block row');
 
@@ -78,4 +82,17 @@ select test.ok((select last_seen_at > now() - interval '1 minute' from public.pr
 set role anon;
 select test.expect_error('select * from public.deck()', '42501', 'anon calls deck');
 select test.expect_error('select 1 from public.likes', '42501', 'anon reads likes');
+reset role;
+
+-- The deck returns at most five. Free four slots, then give hugo six eligible
+-- targets: ana and five new women (gina is blocked, beto is suspended).
+delete from public.profiles where nickname in ('Caio', 'Duda', 'Edu', 'Fabi');
+select test.make_profile(test.new_user('w1@t'), 'W1', 'mulher', '{homem}');
+select test.make_profile(test.new_user('w2@t'), 'W2', 'mulher', '{homem}');
+select test.make_profile(test.new_user('w3@t'), 'W3', 'mulher', '{homem}');
+select test.make_profile(test.new_user('w4@t'), 'W4', 'mulher', '{homem}');
+select test.make_profile(test.new_user('w5@t'), 'W5', 'mulher', '{homem}');
+set role authenticated;
+set request.jwt.claim.sub = :'hugo';
+select test.ok((select count(*) from public.deck()) = 5, 'deck returns five of six eligible');
 reset role;
