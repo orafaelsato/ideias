@@ -19,7 +19,7 @@ trap cleanup EXIT
 if [ "$(id -u)" = 0 ]; then chown postgres "$dir"; fi
 
 as_pg "$PG_BIN/initdb" -D "$dir/data" -A trust -U postgres >/dev/null
-as_pg "$PG_BIN/pg_ctl" -D "$dir/data" -o "-p $port -k $dir -c listen_addresses=" -l "$dir/log" -w start >/dev/null
+as_pg "$PG_BIN/pg_ctl" -D "$dir/data" -o "-p $port -k $dir -c listen_addresses= -c wal_level=logical" -l "$dir/log" -w start >/dev/null
 
 sql() { psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -p "$port" -U postgres "$@"; }
 

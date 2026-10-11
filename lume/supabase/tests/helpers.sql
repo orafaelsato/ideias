@@ -72,3 +72,6 @@ begin
   end if;
   return mid;
 end $$;
+
+revoke execute on function test.new_user(text), test.make_profile(uuid, text, text, text[], boolean),
+  test.make_match(uuid, uuid, boolean, boolean) from public;

@@ -27,7 +27,7 @@ create table public.profiles (
 -- Only the birth year is stored, so a difference of 19 is what guarantees 18+.
 -- The count runs as definer: under RLS it would only see the caller's row.
 create function public.profiles_guard() returns trigger
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
   age int := extract(year from now())::int - new.birth_year;
@@ -49,7 +49,7 @@ before insert or update of birth_year on public.profiles
 for each row execute function public.profiles_guard();
 
 create function public.is_active() returns boolean
-language sql stable security definer set search_path = public
+language sql stable security definer set search_path = public, pg_temp
 as $$ select exists (select 1 from profiles where id = auth.uid() and status = 'ativo') $$;
 
 alter table public.profiles enable row level security;
@@ -65,7 +65,8 @@ create policy profiles_update_own on public.profiles
 
 -- status, consented_at, last_seen_at and created_at are never client-writable.
 revoke all on public.profiles from anon;
-revoke insert, update on public.profiles from authenticated;
+revoke all on public.profiles from authenticated;
+grant select on public.profiles to authenticated;
 grant insert (id, nickname, birth_year, gender, interested_in,
               answer_trust, answer_conversation, answer_sunday, has_photo)
   on public.profiles to authenticated;
