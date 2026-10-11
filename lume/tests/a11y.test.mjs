@@ -2,6 +2,7 @@
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { AxeBuilder } from '@axe-core/playwright';
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const PAGE = pathToFileURL(new URL('../index.html', import.meta.url).pathname).href;
@@ -43,12 +44,31 @@ for (const largura of [360, 768, 1280]) {
 }
 
 // No banned typeface.
-const page = await browser.newPage();
+//
+// Two defects in reading this off document.styleSheets, both found the hard
+// way: under file:// Chromium refuses cssRules with a SecurityError, so the
+// try/catch swallowed everything and the check passed on an empty string;
+// and matching the bare substring "inter" in raw CSS also hits "pointer".
+// So: read the source, look only at declarations that can name a typeface,
+// and match whole words. The computed stacks are checked in the browser too,
+// which is what the reader actually gets.
+const source = (readFileSync(new URL('../style.css', import.meta.url), 'utf8')
+  + readFileSync(new URL('../index.html', import.meta.url), 'utf8'))
+  .replace(/\/\*[\s\S]*?\*\//g, ' '); // comments would hide the declaration after them
+const declared = [...source.matchAll(/(?:^|[;{])\s*(?:font|font-family|--[\w-]+)\s*:([^;}]*)/gi)]
+  .map(m => m[1]).join(' | ').toLowerCase();
+assert.ok(declared.split('|').length >= 2, 'no font declarations found — the check would be vacuous');
+
+const context = await browser.newContext();
+const page = await context.newPage();
 await page.goto(PAGE);
-const css = await page.evaluate(() => [...document.styleSheets]
-  .flatMap(s => { try { return [...s.cssRules].map(r => r.cssText); } catch { return []; } }).join(' ').toLowerCase());
-assert.ok(!css.includes('inter'), 'Inter is banned');
-assert.ok(!css.includes('space grotesk'), 'Space Grotesk is banned');
+const used = await page.evaluate(() => ['body', 'h1', 'h2', 'button', 'input']
+  .map(s => getComputedStyle(document.querySelector(s)).fontFamily).join(' | ').toLowerCase());
+
+for (const [face, pattern] of [['Inter', /\binter\b/], ['Space Grotesk', /\bspace grotesk\b/]]) {
+  assert.ok(!pattern.test(declared), `${face} is banned — declared in ${declared}`);
+  assert.ok(!pattern.test(used), `${face} is banned — used in ${used}`);
+}
 
 console.log('a11y: all assertions passed');
 await browser.close();
