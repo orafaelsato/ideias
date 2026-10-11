@@ -213,4 +213,26 @@ await scenario('preview object URLs are revoked', { state: { profile: null } }, 
   assert.ok((await page.evaluate(() => window.__revoked)).includes(segunda), 'the preview URL was revoked after saving');
 });
 
+await scenario('another account with a photoless profile sees no leftovers', { state: { profile: { ...PERFIL, has_photo: false } } }, async ({ page }) => {
+  await screen(page, 'perfil');
+  await page.setInputFiles('#foto', await pngFixture(page));
+  await page.waitForSelector('#previa-borrada:not([hidden])');
+  await page.evaluate(async () => {
+    const api = await import(new URL('js/api.js', location.href));
+    await api.signOut();
+    Object.assign(window.__FAKE.state, {
+      userId: 'u-bia',
+      profile: { ...window.__FAKE.state.profile, id: 'u-bia', nickname: 'Bia', has_photo: false },
+    });
+    location.hash = '#descobrir';
+  });
+  await page.waitForFunction(() => document.querySelector('#nickname').value === 'Bia');
+  await screen(page, 'perfil');
+  assert.equal(await page.isHidden('#previa-borrada'), true);
+  assert.equal(await page.getAttribute('#previa-borrada', 'src'), null);
+  await page.click('#form-perfil button[type=submit]');
+  await expectAviso(page, 'Escolha uma foto.');
+  assert.ok(!(await calls(page)).some(c => c[0] === 'saveProfile'));
+});
+
 console.log('app-perfil: all assertions passed');

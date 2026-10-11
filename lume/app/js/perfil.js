@@ -6,6 +6,7 @@ let fotos = null;
 let criado = false; // the insert succeeded; retries must update, not insert again
 let escolha = 0; // which file pick is current, to drop stale preparations
 let previaUrl = null;
+let dono = null; // user id the form currently belongs to
 
 function limparPrevia() {
   if (previaUrl) URL.revokeObjectURL(previaUrl);
@@ -97,14 +98,17 @@ function validar(form, profile) {
 export function show(ctx) {
   const p = ctx.state.profile;
   const form = document.getElementById('form-perfil');
-  if (!p) {
-    // No profile: a new account (possibly after another one signed out here).
+  if (ctx.state.userId !== dono) {
+    // Another account on this tab: drop the previous one's fields and photo.
+    dono = ctx.state.userId;
     form.reset();
     fotos = null;
     criado = false;
+    escolha++;
     limparPrevia();
-    return;
+    form.querySelector('button[type=submit]').disabled = false;
   }
+  if (!p) return;
   form.nickname.value = p.nickname;
   form.birth_year.value = p.birth_year;
   for (const n of RESPOSTAS) form[n].value = p[n];
