@@ -1,12 +1,19 @@
 // lume/tests/privacy.test.mjs
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import assert from 'node:assert';
 import { pathToFileURL } from 'node:url';
 
 const PAGE = pathToFileURL(new URL('../index.html', import.meta.url).pathname).href;
 const ALLOWED_FIELDS = ['email', 'city'];
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+// channel:'chromium' asks for the full browser instead of the headless shell
+// playwright now defaults to: the shell does not intercept a file:// page's
+// fetch, so the submission test would fail for the wrong reason. CHROMIUM
+// overrides the binary where the container ships its own copy.
+const browser = await chromium.launch({
+  channel: 'chromium',
+  executablePath: process.env.CHROMIUM || undefined
+});
 const page = await browser.newPage();
 
 // Any request to a host other than the page itself is a privacy leak.
@@ -16,8 +23,13 @@ page.on('request', r => { if (!r.url().startsWith('file://')) external.push(r.ur
 await page.goto(PAGE);
 
 // 1. The form collects exactly the allowed fields, no more.
+//
+// Exempt the one known checkbox by id, never the checkbox *type*: a type
+// exemption let `<input type="checkbox" name="identidade_mulher">` through,
+// and a checkbox is the natural control for exactly the field the spec
+// forbids hardest.
 const names = await page.$$eval('#waitlist input, #waitlist select, #waitlist textarea',
-  els => els.filter(e => e.type !== 'submit' && e.type !== 'checkbox').map(e => e.name));
+  els => els.filter(e => e.id !== 'consent' && e.type !== 'submit').map(e => e.name));
 assert.deepStrictEqual(names.sort(), [...ALLOWED_FIELDS].sort(),
   `form must collect exactly ${ALLOWED_FIELDS} — found ${names}`);
 
@@ -29,7 +41,11 @@ for (const f of forbidden) {
   assert.ok(!html.includes(`name="${f}"`), `forbidden field present: ${f}`);
 }
 
-// 3. Zero third-party requests at load.
+// 3. Zero third-party requests — including the deferred ones, which is how a
+// real analytics tag installs itself. Two seconds covers every realistic tag;
+// an arbitrarily deferred request cannot be caught here and should not be
+// chased.
+await page.waitForTimeout(2000);
 assert.deepStrictEqual(external, [], `page must make no external requests — found ${external}`);
 
 // 4. Palette is exactly the four approved values.

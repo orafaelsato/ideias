@@ -1,12 +1,19 @@
 // lume/tests/a11y.test.mjs
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const PAGE = pathToFileURL(new URL('../index.html', import.meta.url).pathname).href;
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+// channel:'chromium' asks for the full browser instead of the headless shell
+// playwright now defaults to: the shell does not intercept a file:// page's
+// fetch, so the submission test would fail for the wrong reason. CHROMIUM
+// overrides the binary where the container ships its own copy.
+const browser = await chromium.launch({
+  channel: 'chromium',
+  executablePath: process.env.CHROMIUM || undefined
+});
 
 function luminancia(hex) {
   const s = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -20,6 +27,11 @@ function razao(a, b) {
 }
 
 // Contrast floors from the spec, computed not estimated.
+//
+// These four are a transcription of the spec's table, not the contrast gate:
+// they compare literals against each other, so changing --ink-2 in style.css
+// to a failing value leaves all four green. The real gates are axe's
+// `color-contrast` rule below and the palette pin in privacy.test.mjs.
 assert.ok(razao('#FBFAF7', '#1C1A17') >= 4.5, 'ink on base');
 assert.ok(razao('#FBFAF7', '#57514A') >= 4.5, 'secondary ink on base');
 assert.ok(razao('#FBFAF7', '#7D2E40') >= 4.5, 'accent on base');

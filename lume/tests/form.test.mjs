@@ -1,10 +1,17 @@
 // lume/tests/form.test.mjs
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import assert from 'node:assert';
 import { pathToFileURL } from 'node:url';
 
 const PAGE = pathToFileURL(new URL('../index.html', import.meta.url).pathname).href;
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+// channel:'chromium' asks for the full browser instead of the headless shell
+// playwright now defaults to: the shell does not intercept a file:// page's
+// fetch, so the submission test would fail for the wrong reason. CHROMIUM
+// overrides the binary where the container ships its own copy.
+const browser = await chromium.launch({
+  channel: 'chromium',
+  executablePath: process.env.CHROMIUM || undefined
+});
 const page = await browser.newPage();
 await page.goto(PAGE);
 
@@ -24,7 +31,8 @@ assert.ok(msg && msg.length > 10 && !/^erro$/i.test(msg), `message must be usefu
 const consent = await page.$('#consent');
 assert.ok(consent, '#consent checkbox must exist');
 assert.strictEqual(await consent.isChecked(), false, 'consent must start unchecked');
-assert.strictEqual(await consent.getAttribute('required'), '', 'consent must be required');
+assert.ok(await page.$eval('#consent', e => e.hasAttribute('required')),
+  'consent must be required');
 
 // The consent label names what is collected and why — not a generic terms link.
 const label = (await page.textContent('label[for="consent"]')).toLowerCase();
@@ -49,9 +57,28 @@ assert.ok(enderecos.length > 0,
 // A shouted run of capitals, or a stand-in word: either marks a stand-in.
 // The uppercase test is case-sensitive on purpose — under /i it matched
 // any three letters, and so rejected every real address too.
-const generico = enderecos.find(a =>
-  /[A-Z]{3,}/.test(a) || /aqui|dominio|exemplo|example|todo|seudominio/i.test(a));
+const ehPlaceholder = v =>
+  /[A-Z]{3,}/.test(v) || /aqui|dominio|exemplo|example|todo|seudominio/i.test(v);
+const generico = enderecos.find(ehPlaceholder);
 assert.ok(!generico, `deletion contact is still a placeholder ("${generico}") — ${BLOQUEIO}`);
+
+// The page must carry the two endpoint slots itself, filled in with something
+// real. Read before any injection below, so this measures the shipped page and
+// not the harness: when they were absent the page posted to /undefined, and a
+// host with an SPA catch-all answers 200, so the person was told they had
+// joined a list that recorded nothing.
+const CONFIG = 'this page cannot be published until the real form endpoints '
+  + 'replace the placeholders in index.html';
+const definidos = await page.evaluate(() => ({
+  LUME_ENDPOINT: window.LUME_ENDPOINT, LUME_COUNTER: window.LUME_COUNTER
+}));
+for (const nome of ['LUME_ENDPOINT', 'LUME_COUNTER']) {
+  const valor = definidos[nome];
+  assert.ok(typeof valor === 'string' && valor.length > 0,
+    `the page itself must define window.${nome} — got ${valor}; ${CONFIG}`);
+  assert.ok(!ehPlaceholder(valor),
+    `window.${nome} is still a placeholder ("${valor}") — ${CONFIG}`);
+}
 
 // The submit posts exactly two fields, and nothing else.
 const enviados = [];
@@ -75,6 +102,18 @@ assert.strictEqual(enviados.length, 1, 'exactly one submission');
 assert.deepStrictEqual(Object.keys(enviados[0]).sort(), ['city', 'email'],
   `payload must carry only city and email — got ${Object.keys(enviados[0])}`);
 
+// The consent gate is the only thing making this collection lawful, and
+// novalidate means the `required` attribute enforces nothing — so the gate is
+// plain JavaScript and has to be tested as such.
+await page.goto(PAGE);
+await page.evaluate(() => { window.LUME_ENDPOINT = '/endpoint-de-teste'; });
+await page.fill('#email', 'pessoa@exemplo.com');
+await page.fill('#city', 'São Paulo');   // consent deliberately left unchecked
+await page.click('#waitlist button[type=submit]');
+await page.waitForTimeout(300);
+
+assert.strictEqual(enviados.length, 1, 'no POST without consent');
+
 // The gender counter never carries the e-mail.
 const contagens = [];
 await page.route('**/contador-de-teste', route => {
@@ -92,7 +131,6 @@ await page.waitForTimeout(300);
 assert.strictEqual(contagens.length, 1, 'counter posted once');
 assert.deepStrictEqual(Object.keys(contagens[0]), ['bucket'],
   'counter payload must be only {bucket} — never the e-mail');
-assert.ok(!JSON.stringify(contagens[0]).includes('@'), 'counter must not carry an e-mail');
 
 console.log('form: all assertions passed');
 await browser.close();

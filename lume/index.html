@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <title>Lume</title>
   <meta name="description" content="Lume é um aplicativo de relacionamentos para pessoas demissexuais, onde a conexão vem antes do desejo. Entre na lista de espera.">
   <link rel="stylesheet" href="style.css">
@@ -16,38 +17,40 @@
 
     <section id="o-que-e">
       <h2>Você já ouviu falar em demissexualidade?</h2>
-      <p>Demissexualidade é sentir atração sexual só depois que existe um laço emocional com a pessoa. Primeiro vem a confiança, a conversa, a sensação de ser visto. O desejo, quando vem, vem depois.</p>
+      <p>Demissexualidade é sentir atração sexual só depois que existe um laço emocional com a pessoa. Primeiro vem a confiança, a conversa, a sensação de que te veem de verdade. O desejo, quando vem, vem depois.</p>
       <p>Talvez você se reconheça. Nunca entendeu o que as pessoas viam em alguém que acabaram de conhecer. Já gostou de alguém por meses sem sentir nada além de amizade, até que um dia a coisa mudou. Já se perguntou, em silêncio, se havia algo errado com você.</p>
       <p>Não há. Demissexualidade não é abstinência, não é uma escolha moral, não é frescura e não é um problema a ser consertado. Também não é só “ir com calma”: não é uma questão de ritmo, é a forma como a atração funciona em você. É um jeito legítimo e conhecido de sentir, e muita gente vive assim sem nunca ter ouvido a palavra.</p>
       <p>Se isso soou familiar, você não está só. Talvez alguém que você conhece também precise ler isto.</p>
     </section>
 
     <section id="o-que-sera">
-      <h2>O que o Lume vai ser</h2>
-      <p>O Lume será um aplicativo de relacionamentos feito para pessoas demissexuais, em que a conversa e o vínculo vêm antes de qualquer outra coisa. Ele ainda não existe: estamos construindo e começamos pela lista de espera.</p>
+      <h2>O que o Lume quer ser</h2>
+      <p>O Lume quer ser um aplicativo de relacionamentos feito para pessoas demissexuais, em que a conversa e o vínculo vêm antes de qualquer outra coisa. Ele ainda não existe: estamos começando pela lista de espera, e é ela que vai dizer se o projeto segue em frente ou não.</p>
     </section>
 
     <section id="lista">
       <h2>Entre na lista de espera</h2>
-      <form id="waitlist" novalidate>
+      <form id="waitlist" novalidate method="post">
         <label for="email">E-mail</label>
-        <input id="email" name="email" type="email" required>
+        <input id="email" name="email" type="email" required aria-describedby="status">
         <label for="city">Cidade</label>
-        <input id="city" name="city" required>
-        <input id="consent" type="checkbox" required>
-        <label for="consent">Autorizo o Lume a guardar meu e-mail e minha cidade, que podem revelar algo sobre minha orientação, só para me enviar um convite quando o Lume abrir na minha cidade. Posso pedir para excluir meus dados a qualquer momento, escrevendo para contato@SEU-DOMINIO-AQUI com a palavra “excluir”, ou respondendo com a mesma palavra a qualquer e-mail do Lume.</label>
+        <input id="city" name="city" required aria-describedby="status">
+        <input id="consent" type="checkbox" required aria-describedby="status">
+        <label for="consent">Autorizo o Lume a guardar meu e-mail e minha cidade, que podem revelar algo sobre minha orientação, só para me enviar um convite se e quando o Lume abrir na minha cidade. Quem responde por esses dados é SEU-NOME-AQUI, como pessoa física, no e-mail contato@SEU-DOMINIO-AQUI. Os dados ficam guardados em um serviço de formulário externo, que pode operar fora do Brasil. Posso pedir para excluir meus dados a qualquer momento, escrevendo para esse e-mail com a palavra “excluir”, ou respondendo com a mesma palavra a qualquer e-mail do Lume: apagamos em até 15 dias. Se o Lume não sair do papel, a lista inteira é apagada.</label>
         <button type="submit">Entrar na lista</button>
         <p id="status" role="status" aria-live="polite"></p>
       </form>
-      <p>Pedimos só e-mail e cidade. Quando o Lume abrir na sua cidade, você recebe um convite.</p>
+      <p>Os únicos campos que pedimos são e-mail e cidade. Como em qualquer envio pela internet, o serviço que recebe o formulário também registra coisas como seu IP, seu navegador e a data. Se o Lume abrir na sua cidade, você recebe um convite.</p>
     </section>
 
-    <!-- Outside <form id="waitlist"> on purpose: an answer here can never be
-         serialised next to the e-mail. It posts only an aggregate bucket. -->
+    <!-- Outside <form id="waitlist"> on purpose: an answer here is never
+         serialised next to the e-mail. It posts only an aggregate bucket.
+         The two records still share an IP and a timestamp at whatever service
+         receives them, so the page promises separation, not impossibility. -->
     <section id="genero">
-      <h2>Uma pergunta opcional e anônima</h2>
-      <p>Para sabermos quantas mulheres estão chegando. A resposta é anônima, não fica ligada ao seu e-mail e não entra na lista de espera. Pode pular.</p>
-      <div id="contador-genero">
+      <h2 id="genero-titulo">Uma pergunta opcional e anônima</h2>
+      <p>Para o Lume não nascer com o desequilíbrio de gênero dos outros apps, precisamos saber quantas mulheres estão chegando. Contamos sua resposta separadamente do cadastro: não enviamos seu e-mail junto, e ela não entra na lista de espera. Pode pular.</p>
+      <div id="contador-genero" role="group" aria-labelledby="genero-titulo">
         <button type="button" id="genero-mulher" data-bucket="mulher">Mulher</button>
         <button type="button" id="genero-homem" data-bucket="homem">Homem</button>
         <button type="button" id="genero-outro" data-bucket="outro">Outro</button>
@@ -55,6 +58,15 @@
       <p id="contador-status" role="status" aria-live="polite"></p>
     </section>
   </main>
+  <!-- Set at deploy time, both of them, before the page goes live. form.js
+       refuses to post while either still reads like a placeholder, and
+       tests/form.test.mjs keeps the suite red until they are replaced.
+       LUME_COUNTER should point at a different provider than LUME_ENDPOINT,
+       so no single receiver holds both halves of the pair. -->
+  <script>
+    window.LUME_ENDPOINT = 'https://SEU-ENDPOINT-AQUI';
+    window.LUME_COUNTER = 'https://SEU-CONTADOR-AQUI';
+  </script>
   <script src="form.js"></script>
 </body>
 </html>
