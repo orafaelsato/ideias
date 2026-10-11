@@ -14,17 +14,17 @@ Translate at the last step, when reporting back.
 
 ## Repository state
 
-This repository is at its very beginning. It currently holds only:
+The repository holds:
 
 ```
 README.md             # title only
 CLAUDE.md             # this file
-.claude/settings.json # Claude Code marketplaces and plugins
+.claude/              # Claude Code settings and the plugin install hook
+docs/superpowers/     # specs and implementation plans
+lume/                 # Lume: waitlist landing (root) and app (app/, supabase/)
 ```
 
-There is no code, no dependencies, no build, no tests, and no linter. No
-language has been chosen yet. Do not assume a stack exists — if a task depends
-on one, ask before deciding alone.
+Lume is the only project so far.
 
 ## Claude Code plugins
 
@@ -63,23 +63,42 @@ Two practical consequences:
 - The first time this repository is opened in the local CLI, Claude Code asks
   you to trust the folder. Marketplaces are only registered after that.
 
-## To be filled in
-
-The sections below are intentionally empty. Fill them in as the project takes
-shape — a CLAUDE.md with invented information is worse than an incomplete one.
+## Project
 
 ### Purpose
 
-<!-- What this repository holds and what it is for. -->
+Lume: a dating app for demisexual people in Brazil, designed around women's
+safety. `lume/` holds the waitlist landing that validates demand and the first
+invite-only app slice for up to 10 people.
 
 ### Stack and structure
 
-<!-- Language, framework, directory layout. -->
+- `lume/index.html`, `form.js`, `style.css`: static waitlist landing.
+- `lume/app/`: no-build PWA, native ES modules. `js/api.js` is the only module
+  that talks to Supabase; `vendor/supabase.js` is supabase-js 2.116.0 bundled
+  with esbuild (regenerate, never hand-edit).
+- `lume/supabase/migrations/`: all authorization lives here, as RLS policies
+  and security definer functions.
+- `lume/supabase/functions/avisar-denuncia/`: Deno Edge Function.
 
 ### Commands
 
-<!-- How to install dependencies, run, test, and lint. -->
+From `lume/`:
+
+- `npm run test:db` — SQL tests on a throwaway local Postgres 16 with a Supabase shim.
+- `npm run test:fn` — Edge Function handler test.
+- `npm run test:app` — Playwright tests of the app against an in-memory fake API.
+- `npm run test:landing` — landing tests. `form` fails on purpose until the
+  four placeholders in `lume/index.html` are replaced.
+- `npm test` — all of the above.
 
 ### Conventions
 
-<!-- Code style, commit format, branching flow. -->
+- Every new permission is an RLS policy or SQL function plus a SQL test that
+  tries to bypass it. The UI is never the only barrier.
+- User-facing strings are Portuguese; Lume specs and the owner guide are
+  Portuguese too, as a deliberate exception to the English rule.
+- Render data with `textContent`, never `innerHTML`.
+- Internal SQL helpers live in schema `private`;
+  `lume/supabase/tests/api_surface.test.sql` pins the exact client-callable
+  functions. Update it whenever the API changes.
