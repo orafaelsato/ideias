@@ -3,7 +3,7 @@
 import { createClient } from '../vendor/supabase.js';
 
 const client = createClient(window.LUME_SUPABASE_URL, window.LUME_SUPABASE_ANON_KEY, {
-  auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true },
+  auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true },
 });
 const FOTOS = 'fotos';
 

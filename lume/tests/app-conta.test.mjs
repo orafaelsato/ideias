@@ -22,6 +22,37 @@ await scenario('sign out from conta', { state: { profile: PERFIL }, hash: '#cont
   assert.ok((await calls(page)).some(c => c[0] === 'signOut'));
 });
 
+const DECK = [{ id: 'u-beto', nickname: 'Beto', age: 30, answer_trust: 'Com tempo.', answer_conversation: 'Sobre livros.', answer_sunday: 'Feira e cinema.' }];
+const MATCHES = [
+  { match_id: 3, user_id: 'u-caio', nickname: 'Caio', age: 33, answer_trust: 'a', answer_conversation: 'b', answer_sunday: 'c', i_want_chat: true, chat_open: true },
+  { match_id: 4, user_id: 'u-hugo', nickname: 'Hugo', age: 28, answer_trust: 'a', answer_conversation: 'b', answer_sunday: 'c', i_want_chat: false, chat_open: false },
+];
+const MESSAGES = { 3: [{ id: 1, match_id: 3, sender: 'u-caio', body: 'segredo-da-conversa', created_at: '2026-10-11T10:00:00Z' }] };
+
+await scenario('sign out leaves nothing of the account in the page', {
+  state: { profile: PERFIL, deck: DECK, matches: MATCHES, messages: MESSAGES },
+}, async ({ page }) => {
+  await screen(page, 'descobrir');
+  await page.waitForSelector('#card:not([hidden])');
+  for (const [hash, tela] of [['#matches', 'matches'], ['#conversa/3', 'conversa'], ['#perfil', 'perfil'], ['#conta', 'conta']]) {
+    await page.evaluate(h => { location.hash = h; }, hash);
+    await screen(page, tela);
+    if (tela === 'conversa') await page.waitForFunction(() => document.querySelectorAll('#mensagens li').length === 1);
+  }
+  await page.click('#tela-conta .sair');
+  await screen(page, 'entrar');
+  const texto = await page.textContent('main');
+  for (const s of ['Beto', 'Com tempo.', 'Caio', 'Hugo', 'segredo-da-conversa', 'Ana']) {
+    assert.ok(!texto.includes(s), `"${s}" is gone from the page`);
+  }
+  assert.equal(await page.$$eval('#mensagens li, #lista-matches li', l => l.length), 0);
+  assert.equal(await page.isHidden('#card'), true);
+  assert.equal(await page.getAttribute('#card-foto', 'src'), null);
+  assert.equal(await page.textContent('#conversa-nome'), 'Conversa');
+  assert.equal(await page.$$eval('#form-perfil input:checked', i => i.length), 0, 'gender and interests unchecked');
+  assert.deepEqual(await page.$$eval('#form-perfil input:not([type=radio]):not([type=checkbox]):not([type=file]), #form-perfil textarea', f => f.map(x => x.value).filter(Boolean)), []);
+});
+
 await scenario('sign out while suspended', { state: { profile: { ...PERFIL, status: 'suspenso' } } }, async ({ page }) => {
   await screen(page, 'suspensa');
   await page.click('#tela-suspensa .sair');

@@ -99,6 +99,20 @@ await scenario('nothing from a previous conversation remains', { state: base, ha
   assert.equal(await page.inputValue('#motivo'), '');
 });
 
+await scenario('a send refused by the server reloads server state', { state: base, hash: '#conversa/3' }, async ({ page }) => {
+  await screen(page, 'conversa');
+  await page.waitForFunction(() => document.querySelectorAll('#mensagens li').length === 2);
+  // The other person blocked meanwhile: the server refuses and the match is gone.
+  await page.evaluate(() => {
+    window.__FAKE.state.fail.send = 'x';
+    window.__FAKE.state.matches = window.__FAKE.state.matches.filter(m => m.match_id !== 3);
+  });
+  await page.fill('#texto', 'oi?');
+  await page.click('#form-mensagem button');
+  await screen(page, 'matches');
+  await expectAviso(page, NAO_FOI);
+});
+
 // Slow myMatches so the visit is still loading when the user leaves.
 const FAKE = await readFile(new URL('./app/fake-api.js', import.meta.url), 'utf8');
 const SLOW = {
@@ -107,6 +121,24 @@ const SLOW = {
 import { myMatches as real } from './fake-api.js';
 export async function myMatches() { await new Promise(r => setTimeout(r, 400)); return real(); }`,
 };
+await scenario('a double-clicked report is sent once', {
+  state: base, hash: '#conversa/3',
+  overrides: {
+    'js/fake-api.js': FAKE,
+    'js/api.js': `export * from './fake-api.js';
+import { report as real } from './fake-api.js';
+export async function report(...a) { await new Promise(r => setTimeout(r, 300)); return real(...a); }`,
+  },
+}, async ({ page }) => {
+  await screen(page, 'conversa');
+  await page.click('#denunciar');
+  await page.fill('#motivo', 'Mensagens insistentes.');
+  await page.dblclick('#form-denuncia button');
+  await screen(page, 'matches');
+  await page.waitForTimeout(500);
+  assert.equal((await calls(page)).filter(c => c[0] === 'report').length, 1);
+});
+
 await scenario('leaving while the visit is still loading never subscribes', { state: base, hash: '#matches', overrides: SLOW }, async ({ page }) => {
   await screen(page, 'matches');
   await page.waitForTimeout(600);

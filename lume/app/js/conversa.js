@@ -19,7 +19,9 @@ export function init(ctx) {
       await buscar(ctx);
     } catch (err) {
       console.error(err);
-      aviso(NAO_FOI);
+      // Refused by the server (e.g. blocked meanwhile): reload server state.
+      ctx.state.flash = NAO_FOI;
+      ctx.route();
     } finally {
       button.disabled = false;
     }
@@ -47,6 +49,8 @@ export function init(ctx) {
     const reason = denuncia.motivo.value.trim();
     if (!reason) return aviso('Descreva o que aconteceu.');
     if (!atual) return;
+    const button = denuncia.querySelector('button');
+    button.disabled = true;
     try {
       await ctx.api.report(atual.matchId, reason);
       denuncia.motivo.value = '';
@@ -55,6 +59,8 @@ export function init(ctx) {
     } catch (err) {
       console.error(err);
       aviso(NAO_FOI);
+    } finally {
+      button.disabled = false;
     }
   });
 }

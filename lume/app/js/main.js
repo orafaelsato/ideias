@@ -10,6 +10,17 @@ import * as conta from './conta.js';
 const telas = { entrar, consentimento, perfil, descobrir, matches, conversa, conta };
 const ROTAS = ['descobrir', 'matches', 'conversa', 'conta', 'perfil'];
 
+// The screens are hidden, not removed: after sign-out nothing of the previous
+// account may stay in the DOM for the next person on this device.
+function limparDados() {
+  for (const f of document.forms) f.reset();
+  for (const id of ['mensagens', 'lista-matches']) document.getElementById(id).replaceChildren();
+  for (const id of ['card-nome', 'card-trust', 'card-conversation', 'card-sunday']) document.getElementById(id).textContent = '';
+  document.getElementById('conversa-nome').textContent = 'Conversa';
+  for (const id of ['card-foto', 'previa-borrada']) document.getElementById(id).removeAttribute('src');
+  for (const id of ['card', 'previa-borrada', 'form-denuncia']) document.getElementById(id).hidden = true;
+}
+
 const configurado = [window.LUME_SUPABASE_URL, window.LUME_SUPABASE_ANON_KEY]
   .every(v => typeof v === 'string' && v !== '' && !v.includes('AQUI'));
 
@@ -43,6 +54,7 @@ async function start() {
     state.userId = null;
     state.profile = undefined;
     state.consentiu = false;
+    limparDados();
     route();
   });
   route();
