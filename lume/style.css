@@ -1,0 +1,7 @@
+:root{
+  --base:#FBFAF7;
+  --ink:#1C1A17;
+  --ink-2:#57514A;
+  --accent:#7D2E40;
+}
+body{background:var(--base);color:var(--ink);margin:0;}

@@ -1,0 +1,1 @@
+{"name":"lume","private":true,"type":"module","scripts":{"test":"node tests/privacy.test.mjs && node tests/a11y.test.mjs && node tests/form.test.mjs"}}
