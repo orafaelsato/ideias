@@ -3,23 +3,47 @@ import { aviso, NAO_FOI } from './ui.js';
 
 const RESPOSTAS = ['answer_trust', 'answer_conversation', 'answer_sunday'];
 let fotos = null;
+let criado = false; // the insert succeeded; retries must update, not insert again
+let escolha = 0; // which file pick is current, to drop stale preparations
+let previaUrl = null;
+
+function limparPrevia() {
+  if (previaUrl) URL.revokeObjectURL(previaUrl);
+  previaUrl = null;
+  const previa = document.getElementById('previa-borrada');
+  previa.hidden = true;
+  previa.removeAttribute('src');
+}
 
 export function init(ctx) {
   const form = document.getElementById('form-perfil');
   const previa = document.getElementById('previa-borrada');
+  const button = form.querySelector('button[type=submit]');
 
   form.foto.addEventListener('change', async () => {
+    const minha = ++escolha;
     fotos = null;
-    previa.hidden = true;
+    limparPrevia();
     const file = form.foto.files[0];
-    if (!file) return;
+    if (!file) {
+      button.disabled = false;
+      return;
+    }
+    button.disabled = true;
     try {
-      fotos = await prepare(file);
-      previa.src = URL.createObjectURL(fotos.blur);
+      const prontas = await prepare(file);
+      if (minha !== escolha) return;
+      fotos = prontas;
+      previaUrl = URL.createObjectURL(fotos.blur);
+      previa.src = previaUrl;
       previa.hidden = false;
     } catch (e) {
+      if (minha !== escolha) return;
       console.error(e);
+      form.foto.value = '';
       aviso('Não foi possível ler essa imagem. Tente outra.');
+    } finally {
+      if (minha === escolha) button.disabled = false;
     }
   });
 
@@ -36,12 +60,14 @@ export function init(ctx) {
       answer_conversation: form.answer_conversation.value.trim(),
       answer_sunday: form.answer_sunday.value.trim(),
     };
-    const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     try {
-      await ctx.api.saveProfile(fields, !ctx.state.profile);
+      const isNew = !ctx.state.profile && !criado;
+      await ctx.api.saveProfile(fields, isNew);
+      if (isNew) criado = true;
       if (fotos) await ctx.api.uploadPhotos(fotos);
       fotos = null;
+      limparPrevia();
       await ctx.reloadProfile();
       ctx.go('#descobrir');
     } catch (err) {
@@ -58,8 +84,9 @@ export function init(ctx) {
 function validar(form, profile) {
   if (!form.nickname.value.trim()) return 'Escolha um apelido.';
   const ano = new Date().getFullYear();
-  const idade = ano - Number(form.birth_year.value);
-  if (!(idade >= 19 && idade <= 80)) return `Confira o ano de nascimento. O Lume aceita quem nasceu até ${ano - 19}.`;
+  const nascimento = Number(form.birth_year.value);
+  const idade = ano - nascimento;
+  if (!(Number.isInteger(nascimento) && idade >= 19 && idade <= 80)) return `Confira o ano de nascimento. O Lume aceita quem nasceu até ${ano - 19}.`;
   if (!form.gender.value) return 'Escolha seu gênero.';
   if (!form.querySelector('[name=interested_in]:checked')) return 'Marque por quem você se interessa.';
   if (RESPOSTAS.some(n => !form[n].value.trim())) return 'Responda as três perguntas.';
@@ -69,8 +96,15 @@ function validar(form, profile) {
 
 export function show(ctx) {
   const p = ctx.state.profile;
-  if (!p) return;
   const form = document.getElementById('form-perfil');
+  if (!p) {
+    // No profile: a new account (possibly after another one signed out here).
+    form.reset();
+    fotos = null;
+    criado = false;
+    limparPrevia();
+    return;
+  }
   form.nickname.value = p.nickname;
   form.birth_year.value = p.birth_year;
   for (const n of RESPOSTAS) form[n].value = p[n];
