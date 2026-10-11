@@ -9,9 +9,20 @@ set request.jwt.claim.sub = :'ana';
 insert into storage.objects (bucket_id, name) values ('fotos', :'ana' || '/borrada.jpg'), ('fotos', :'ana' || '/nitida.jpg');
 select test.expect_error(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'fotos', :'beto' || '/borrada.jpg'), '42501', 'write into another folder');
 select test.expect_error(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'fotos', :'ana' || '/outra.png'), '42501', 'unexpected file name');
+select test.expect_error(format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'fotos', :'ana' || '/x/borrada.jpg'), '42501', 'nested path');
 select test.ok((select count(*) from storage.objects) = 2, 'owner reads own photos');
 reset role;
 insert into storage.objects (bucket_id, name) values ('fotos', :'beto' || '/borrada.jpg'), ('fotos', :'beto' || '/nitida.jpg');
+
+set role authenticated;
+set request.jwt.claim.sub = :'ana';
+update storage.objects set name = name where name = :'beto' || '/borrada.jpg';
+select test.expect_error(format('update storage.objects set name = %L where name = %L', :'ana' || '/outra.png', :'ana' || '/borrada.jpg'), '42501', 'rename to a disallowed name');
+select test.expect_error(format('update storage.objects set name = %L where name = %L', :'beto' || '/borrada.jpg', :'ana' || '/borrada.jpg'), '42501', 'move into another folder');
+reset role;
+select test.ok(exists (select 1 from storage.objects where name = :'beto' || '/borrada.jpg')
+           and exists (select 1 from storage.objects where name = :'beto' || '/nitida.jpg')
+           and exists (select 1 from storage.objects where name = :'ana' || '/borrada.jpg'), 'failed moves change no names');
 
 set role authenticated;
 set request.jwt.claim.sub = :'beto';
@@ -33,6 +44,7 @@ set role authenticated;
 set request.jwt.claim.sub = :'beto';
 select test.ok((select count(*) from storage.objects where name like :'ana' || '/%') = 0, 'suspended reads no photos of others');
 select test.ok((select count(*) from storage.objects where name like :'beto' || '/%') = 2, 'suspended still reads own photos');
+select test.expect_error(format('update storage.objects set name = name where name = %L', :'beto' || '/borrada.jpg'), '42501', 'suspended overwrites own photo');
 reset role;
 update public.profiles set status = 'ativo' where id = :'beto';
 

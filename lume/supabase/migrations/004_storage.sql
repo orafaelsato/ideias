@@ -2,21 +2,19 @@
 -- readable only after a match; the blurred one by whoever would see the card.
 
 insert into storage.buckets (id, name, public) values ('fotos', 'fotos', false)
-on conflict (id) do nothing;
+on conflict (id) do update set public = false;
 
 create policy fotos_insert_own on storage.objects
   for insert to authenticated
   with check (bucket_id = 'fotos'
-              and (storage.foldername(name))[1] = auth.uid()::text
-              and storage.filename(name) in ('borrada.jpg', 'nitida.jpg')
+              and name in (auth.uid()::text || '/borrada.jpg', auth.uid()::text || '/nitida.jpg')
               and public.is_active());
 
 create policy fotos_update_own on storage.objects
   for update to authenticated
   using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'fotos'
-              and (storage.foldername(name))[1] = auth.uid()::text
-              and storage.filename(name) in ('borrada.jpg', 'nitida.jpg')
+              and name in (auth.uid()::text || '/borrada.jpg', auth.uid()::text || '/nitida.jpg')
               and public.is_active());
 
 -- No is_active(): a suspended person can still delete their photos.
