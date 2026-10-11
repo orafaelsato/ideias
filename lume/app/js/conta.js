@@ -14,16 +14,14 @@ export function init(ctx) {
     const button = form.querySelector('button');
     button.disabled = true;
     try {
-      ctx.state.flash = 'Sua conta foi apagada.';
       await ctx.api.deleteAccount();
-      // The sign-out re-route may already have shown and consumed the flash,
-      // and the route triggered by go() clears the notice: set it again.
+      // Set only after success: deleteAccount() signs out, which re-routes at
+      // once, and the route triggered by go() below is the one that shows it.
       ctx.state.flash = 'Sua conta foi apagada.';
       form.confirmacao.value = '';
       ctx.go('#entrar');
     } catch (err) {
       console.error(err);
-      ctx.state.flash = null;
       aviso(NAO_FOI);
     } finally {
       button.disabled = false;
