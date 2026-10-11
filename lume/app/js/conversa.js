@@ -19,9 +19,15 @@ export function init(ctx) {
       await buscar(ctx);
     } catch (err) {
       console.error(err);
-      // Refused by the server (e.g. blocked meanwhile): reload server state.
-      ctx.state.flash = NAO_FOI;
-      ctx.route();
+      // Refused because the chat is gone (e.g. blocked meanwhile): reload
+      // server state. Any other failure keeps the draft and the messages.
+      const gone = await chatFechado(ctx, atual?.matchId);
+      if (gone) {
+        ctx.state.flash = NAO_FOI;
+        ctx.route();
+      } else {
+        aviso(NAO_FOI);
+      }
     } finally {
       button.disabled = false;
     }
@@ -100,6 +106,16 @@ export async function show(ctx, param) {
   } catch (e) {
     console.error(e);
     if (my === seq) aviso(NAO_FOI);
+  }
+}
+
+async function chatFechado(ctx, matchId) {
+  try {
+    const m = (await ctx.api.myMatches()).find(x => x.match_id === matchId);
+    return !m || !m.chat_open;
+  } catch (e) {
+    console.error(e);
+    return false;
   }
 }
 

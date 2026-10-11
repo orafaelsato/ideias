@@ -113,6 +113,29 @@ await scenario('a send refused by the server reloads server state', { state: bas
   await expectAviso(page, NAO_FOI);
 });
 
+await scenario('a send that fails offline keeps the draft and the messages', { state: base, hash: '#conversa/3' }, async ({ page }) => {
+  await screen(page, 'conversa');
+  await page.waitForFunction(() => document.querySelectorAll('#mensagens li').length === 2);
+  await page.fill('#texto', 'Rascunho');
+  await page.evaluate(() => { window.__FAKE.state.fail.send = 'rede'; window.__FAKE.state.fail.myMatches = 'rede'; });
+  await page.click('#form-mensagem button');
+  await expectAviso(page, NAO_FOI);
+  await screen(page, 'conversa');
+  assert.equal(await page.inputValue('#texto'), 'Rascunho');
+  assert.equal(await count(page), 2);
+});
+
+await scenario('a failed send with the chat still open keeps the draft', { state: base, hash: '#conversa/3' }, async ({ page }) => {
+  await screen(page, 'conversa');
+  await page.waitForFunction(() => document.querySelectorAll('#mensagens li').length === 2);
+  await page.fill('#texto', 'Rascunho');
+  await page.evaluate(() => { window.__FAKE.state.fail.send = 'servidor'; });
+  await page.click('#form-mensagem button');
+  await expectAviso(page, NAO_FOI);
+  assert.equal(await page.inputValue('#texto'), 'Rascunho');
+  assert.equal(await count(page), 2);
+});
+
 // Slow myMatches so the visit is still loading when the user leaves.
 const FAKE = await readFile(new URL('./app/fake-api.js', import.meta.url), 'utf8');
 const SLOW = {
