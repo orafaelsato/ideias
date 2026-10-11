@@ -1,5 +1,7 @@
 import { aviso, NAO_FOI } from './ui.js';
 
+let seq = 0;
+
 export function init(ctx) {
   document.getElementById('lista-matches').addEventListener('click', async e => {
     const button = e.target.closest('button[data-match]');
@@ -18,15 +20,20 @@ export function init(ctx) {
 
 // Only the caller's own state is shown; the other side's choice never is.
 export async function show(ctx) {
+  const my = ++seq;
+  const ul = document.getElementById('lista-matches');
+  // Nothing from a previous visit or account may stay visible or clickable while loading.
+  ul.replaceChildren();
+  document.getElementById('matches-vazio').hidden = true;
   let lista;
   try {
     lista = await ctx.api.myMatches();
   } catch (e) {
     console.error(e);
-    return aviso(NAO_FOI);
+    if (my === seq) aviso(NAO_FOI);
+    return;
   }
-  const ul = document.getElementById('lista-matches');
-  ul.replaceChildren();
+  if (my !== seq) return;
   document.getElementById('matches-vazio').hidden = lista.length > 0;
   for (const m of lista) {
     const li = document.createElement('li');
