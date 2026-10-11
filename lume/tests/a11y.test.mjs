@@ -1,0 +1,54 @@
+// lume/tests/a11y.test.mjs
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { AxeBuilder } from '@axe-core/playwright';
+import assert from 'node:assert';
+import { pathToFileURL } from 'node:url';
+
+const PAGE = pathToFileURL(new URL('../index.html', import.meta.url).pathname).href;
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+
+function luminancia(hex) {
+  const s = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  return 0.2126 * s(parseInt(hex.slice(1, 3), 16))
+       + 0.7152 * s(parseInt(hex.slice(3, 5), 16))
+       + 0.0722 * s(parseInt(hex.slice(5, 7), 16));
+}
+function razao(a, b) {
+  const x = Math.max(luminancia(a), luminancia(b)), y = Math.min(luminancia(a), luminancia(b));
+  return (x + 0.05) / (y + 0.05);
+}
+
+// Contrast floors from the spec, computed not estimated.
+assert.ok(razao('#FBFAF7', '#1C1A17') >= 4.5, 'ink on base');
+assert.ok(razao('#FBFAF7', '#57514A') >= 4.5, 'secondary ink on base');
+assert.ok(razao('#FBFAF7', '#7D2E40') >= 4.5, 'accent on base');
+assert.ok(razao('#7D2E40', '#FFFFFF') >= 4.5, 'white on accent');
+
+for (const largura of [360, 768, 1280]) {
+  // axe's finishRun opens a second page in the same context, which a
+  // browser.newPage() context refuses — so go through an explicit context.
+  const context = await browser.newContext({ viewport: { width: largura, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(PAGE);
+
+  const rola = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert.strictEqual(rola, false, `no horizontal scroll at ${largura}px`);
+
+  const r = await new AxeBuilder({ page }).analyze();
+  const graves = r.violations.filter(v => ['serious', 'critical'].includes(v.impact));
+  assert.deepStrictEqual(graves.map(v => v.id), [], `axe violations at ${largura}px`);
+
+  await page.close();
+  await context.close();
+}
+
+// No banned typeface.
+const page = await browser.newPage();
+await page.goto(PAGE);
+const css = await page.evaluate(() => [...document.styleSheets]
+  .flatMap(s => { try { return [...s.cssRules].map(r => r.cssText); } catch { return []; } }).join(' ').toLowerCase());
+assert.ok(!css.includes('inter'), 'Inter is banned');
+assert.ok(!css.includes('space grotesk'), 'Space Grotesk is banned');
+
+console.log('a11y: all assertions passed');
+await browser.close();

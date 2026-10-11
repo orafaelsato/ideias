@@ -3,5 +3,168 @@
   --ink:#1C1A17;
   --ink-2:#57514A;
   --accent:#7D2E40;
+
+  /* No webfonts: the privacy test allows zero third-party requests.
+     Display: the most characterful serif each platform already ships.
+     Body: the platform humanist sans, for long reading. */
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
-body{background:var(--base);color:var(--ink);margin:0;}
+
+*,*::before,*::after{box-sizing:border-box;}
+
+body{
+  background:var(--base);
+  color:var(--ink);
+  margin:0;
+  font-family:var(--body);
+  font-size:1.0625rem;
+  line-height:1.65;
+  text-size-adjust:100%;
+}
+
+/* The single wrapper. Side padding is set here and nowhere else, so it
+   survives at every width; vertical rhythm goes through padding-block.
+   The max-width keeps running text near 65 characters. */
+main{
+  max-width:37rem;
+  margin-inline:auto;
+  padding-inline:1.5rem;
+  padding-block:3.5rem 5rem;
+}
+
+h1,h2{
+  margin:0;
+  font-family:var(--display);
+  font-weight:600;
+  line-height:1.15;
+  letter-spacing:-0.01em;
+  text-wrap:balance;
+}
+
+h1{font-size:clamp(2rem,1.55rem + 2.1vw,2.9rem);}
+h2{font-size:clamp(1.45rem,1.3rem + 0.7vw,1.75rem);}
+
+p{
+  margin:1.1rem 0 0;
+  max-width:34rem;
+  text-wrap:pretty;
+}
+
+h2 + p{margin-block-start:1.5rem;}
+
+header p{
+  margin-block-start:1.25rem;
+  font-size:1.2rem;
+  color:var(--ink-2);
+}
+
+section{margin-block-start:4.5rem;}
+
+/* The explanation is the centre of the page: wider leading, more air. */
+#o-que-e p{line-height:1.75;}
+
+/* The sentence the whole page turns on. The accent earns this one appearance
+   outside the submit button. */
+#o-que-e p:last-of-type{
+  margin-block-start:2.25rem;
+  padding-inline-start:1.375rem;
+  border-inline-start:2px solid var(--accent);
+  font-size:1.1rem;
+}
+
+/* Form. A flat sequence of labels, fields and one checkbox: the grid exists
+   only so the checkbox can sit beside its long label without a wrapper. */
+#waitlist{
+  display:grid;
+  grid-template-columns:auto 1fr;
+  margin-block-start:2rem;
+}
+
+#waitlist > *{grid-column:1 / -1;}
+
+label{
+  display:block;
+  margin-block-end:0.4rem;
+  font-size:0.95rem;
+  font-weight:600;
+}
+
+input:not([type="checkbox"]){
+  width:100%;
+  margin-block-end:1.5rem;
+  padding:0.7rem 0.75rem;
+  font:inherit;
+  color:var(--ink);
+  background:var(--base);
+  border:1px solid var(--ink-2);
+  border-radius:3px;
+}
+
+/* Inset shadow rather than a thicker border: no reflow when a field fails. */
+input[aria-invalid="true"]{
+  border-color:var(--accent);
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+
+#consent{
+  grid-column:1;
+  width:1.1rem;
+  height:1.1rem;
+  margin:0.35rem 0 0;
+  accent-color:var(--accent);
+}
+
+/* Needs to out-specify the `#waitlist > *` span rule above. */
+#waitlist > label[for="consent"]{
+  grid-column:2;
+  padding-inline-start:0.75rem;
+  font-size:0.95rem;
+  font-weight:400;
+  line-height:1.5;
+  color:var(--ink-2);
+}
+
+button{
+  justify-self:start;
+  margin-block-start:1.75rem;
+  padding:0.75rem 1.5rem;
+  font-family:var(--display);
+  font-size:1.05rem;
+  color:var(--base);
+  background:var(--accent);
+  border:1px solid var(--accent);
+  border-radius:3px;
+  transition:background-color 140ms ease,border-color 140ms ease;
+}
+
+button:hover{
+  background:var(--ink);
+  border-color:var(--ink);
+}
+
+#status{
+  margin-block-start:1.1rem;
+  font-size:0.95rem;
+}
+
+#status:empty{margin:0;}
+
+/* Closing reassurance under the form, deliberately quieter. */
+#lista > p:last-child{
+  margin-block-start:2.25rem;
+  font-size:0.95rem;
+  color:var(--ink-2);
+}
+
+:focus-visible{
+  outline:2px solid var(--ink);
+  outline-offset:2px;
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    transition:none !important;
+    animation:none !important;
+  }
+}
