@@ -1,6 +1,6 @@
 // lume/tests/app-shell.test.mjs — config guard, routing, login, consent, offline.
 import assert from 'node:assert/strict';
-import { scenario, screen, calls, PERFIL, ORIGIN } from './app/harness.mjs';
+import { scenario, screen, calls, expectAviso, PERFIL, ORIGIN } from './app/harness.mjs';
 
 const NAO_FOI = 'Não foi possível fazer isso agora.';
 
@@ -8,6 +8,9 @@ await scenario('unconfigured app makes no backend call', { configured: false }, 
   await screen(page, 'config');
   assert.match(await page.textContent('#tela-config'), /Este app ainda não está configurado\./);
   assert.ok(!requests.some(u => u.endsWith('/js/api.js')), 'api.js must not load');
+  assert.ok(!requests.some(u => u.includes('/vendor/')), 'vendored client must not load');
+  const foreign = requests.filter(u => !u.startsWith(ORIGIN + '/') && !u.startsWith('blob:'));
+  assert.deepEqual(foreign, [], 'no request leaves the app origin');
 });
 
 await scenario('signed out shows login', { state: { userId: null } }, async ({ page }) => {
@@ -47,6 +50,7 @@ await scenario('refusing consent signs out', { state: { profile: null } }, async
 
 await scenario('suspended account', { state: { profile: { ...PERFIL, status: 'suspenso' } } }, async ({ page }) => {
   await screen(page, 'suspensa');
+  assert.equal(await page.textContent('#tela-suspensa h1'), 'Sua conta está suspensa.');
   assert.equal(await page.isVisible('#nav'), false);
 });
 
@@ -78,5 +82,62 @@ await scenario('offline banner', { state: { profile: PERFIL } }, async ({ page, 
   await context.setOffline(false);
   await page.waitForSelector('#offline', { state: 'hidden' });
 });
+
+await scenario('login screen clears the previous status', { state: { userId: null } }, async ({ page }) => {
+  await screen(page, 'entrar');
+  await page.fill('#entrar-email', 'nao-e-email');
+  await page.click('#form-entrar button');
+  assert.equal(await page.textContent('#entrar-status'), 'Digite um e-mail válido.');
+  await page.evaluate(() => { location.hash = '#outra'; });
+  await page.waitForFunction(() => document.querySelector('#entrar-status').textContent === '');
+});
+
+await scenario('a failing profile load shows the error screen', { state: { fail: { getMyProfile: 'x' } } }, async ({ page }) => {
+  await screen(page, 'erro');
+  await expectAviso(page, NAO_FOI);
+  assert.equal(await page.isVisible('#nav'), false);
+});
+
+await scenario('api.js failing to load shows the error screen', {
+  overrides: { 'js/api.js': "throw new Error('sem backend')" },
+}, async ({ page }) => {
+  await screen(page, 'erro');
+  assert.match(await page.textContent('#tela-erro'), /Não foi possível abrir o Lume agora\./);
+});
+
+await scenario('a rejecting show() is reported, not left unhandled', {
+  state: { profile: PERFIL },
+  overrides: { 'js/descobrir.js': "export function init() {}\nexport async function show() { throw new Error('boom') }" },
+}, async ({ page }) => {
+  await screen(page, 'descobrir');
+  await expectAviso(page, NAO_FOI);
+});
+
+await scenario('a stale route run cannot overwrite a newer one', {
+  state: { profile: PERFIL, delay: { getMyProfile: 400 } },
+}, async ({ page }) => {
+  // The first run is parked inside getMyProfile; the user signs out meanwhile.
+  await page.waitForFunction(() => window.__FAKE.calls.some(c => c[0] === 'getMyProfile'));
+  await page.evaluate(() => { window.__FAKE.state.userId = null; location.hash = '#matches'; });
+  await screen(page, 'entrar');
+  await page.waitForTimeout(700);
+  await screen(page, 'entrar');
+});
+
+// Real api.js and vendored client, HTTP intercepted: only failures that would
+// also hit an invited e-mail may reject.
+for (const [status, expected] of [[400, 'Se esse e-mail foi convidado, o link chega em instantes.'], [422, 'Se esse e-mail foi convidado, o link chega em instantes.'], [429, NAO_FOI], [500, NAO_FOI]]) {
+  await scenario(`sendLink with HTTP ${status}`, { realApi: true }, async ({ page }) => {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    await page.route('https://teste.supabase.co/**', route => route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: status, error_code: 'x', msg: 'x' }) }));
+    await screen(page, 'entrar');
+    await page.fill('#entrar-email', 'ana@exemplo.com');
+    await page.click('#form-entrar button');
+    await page.waitForFunction(() => document.querySelector('#entrar-status').textContent !== '');
+    assert.equal(await page.textContent('#entrar-status'), expected);
+  });
+}
 
 console.log('app-shell: all assertions passed');

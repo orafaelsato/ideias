@@ -24,4 +24,4 @@ export function init(ctx) {
   });
 }
 
-export function show() {}
+export function show() { document.getElementById('entrar-status').textContent = ''; }

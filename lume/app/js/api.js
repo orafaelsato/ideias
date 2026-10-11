@@ -18,13 +18,14 @@ export async function getUserId() {
   return data.session?.user.id ?? null;
 }
 
-// Never reveals whether an e-mail was invited: only a network failure rejects.
+// Uninvited and invited e-mails get the same answer; only failures that would
+// also hit an invited e-mail reject (network, rate limit, server errors).
 export async function sendLink(email) {
   const { error } = await client.auth.signInWithOtp({
     email,
     options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname },
   });
-  if (error && !error.status) throw new Error(error.message);
+  if (error && (!error.status || error.status === 429 || error.status >= 500)) throw new Error(error.message);
 }
 
 export function onSignedOut(cb) {

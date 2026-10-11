@@ -13,13 +13,14 @@ const ROTAS = ['descobrir', 'matches', 'conversa', 'conta', 'perfil'];
 const configurado = [window.LUME_SUPABASE_URL, window.LUME_SUPABASE_ANON_KEY]
   .every(v => typeof v === 'string' && v !== '' && !v.includes('AQUI'));
 
-if (configurado) start();
+if (configurado) start().catch(e => { console.error(e); showScreen('erro'); });
 else showScreen('config');
 
 async function start() {
   // Loaded only when configured, so a placeholder config makes no request.
   const api = await import('./api.js');
   const state = { userId: null, profile: undefined, consentiu: false, flash: null, cleanup: null };
+  let seq = 0;
   const ctx = {
     api,
     state,
@@ -47,14 +48,19 @@ async function start() {
   route();
 
   async function route() {
-    state.cleanup?.();
-    state.cleanup = null;
-    limparAviso();
+    const my = ++seq;
     try {
-      state.userId = await api.getUserId();
+      state.cleanup?.();
+      state.cleanup = null;
+      limparAviso();
+      const userId = await api.getUserId();
+      if (my !== seq) return;
+      state.userId = userId;
       if (!state.userId) return render('entrar');
       if (state.profile === undefined) {
-        state.profile = await api.getMyProfile();
+        const profile = await api.getMyProfile();
+        if (my !== seq) return;
+        state.profile = profile;
         api.touch().catch(console.error);
       }
       const p = state.profile;
@@ -65,7 +71,10 @@ async function start() {
       return render(ROTAS.includes(name) ? name : 'descobrir', param);
     } catch (e) {
       console.error(e);
-      aviso(NAO_FOI);
+      if (my === seq) {
+        render('erro');
+        aviso(NAO_FOI);
+      }
     }
   }
 
@@ -77,6 +86,6 @@ async function start() {
       aviso(state.flash);
       state.flash = null;
     }
-    telas[name]?.show(ctx, param);
+    Promise.resolve(telas[name]?.show(ctx, param)).catch(e => { console.error(e); aviso(NAO_FOI); });
   }
 }

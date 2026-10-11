@@ -33,7 +33,12 @@ export async function signOut() {
   F.state.userId = null;
   signedOut.forEach(cb => cb());
 }
-export async function getMyProfile() { rec('getMyProfile'); return F.state.profile ? structuredClone(F.state.profile) : null; }
+export async function getMyProfile() {
+  rec('getMyProfile');
+  const ms = F.state.delay?.getMyProfile;
+  if (ms) await new Promise(r => setTimeout(r, ms));
+  return F.state.profile ? structuredClone(F.state.profile) : null;
+}
 export async function saveProfile(fields, isNew) {
   rec('saveProfile', fields, isNew);
   F.state.profile = { id: F.state.userId, status: 'ativo', has_photo: false, ...(F.state.profile || {}), ...fields };

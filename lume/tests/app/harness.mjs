@@ -18,7 +18,7 @@ export const PERFIL = {
   has_photo: true, status: 'ativo',
 };
 
-export async function openApp({ state = {}, configured = true, realApi = false, hash = '', bypassCSP = false } = {}) {
+export async function openApp({ state = {}, configured = true, realApi = false, hash = '', bypassCSP = false, overrides = {} } = {}) {
   const browser = await chromium.launch({ channel: 'chromium', executablePath: process.env.CHROMIUM || undefined });
   const context = await browser.newContext({ bypassCSP });
   const page = await context.newPage();
@@ -30,6 +30,9 @@ export async function openApp({ state = {}, configured = true, realApi = false, 
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    if (rel in overrides) {
+      return route.fulfill({ contentType: 'text/javascript', body: overrides[rel] });
+    }
     if (rel === 'config.js' && configured) {
       return route.fulfill({ contentType: 'text/javascript', body: TEST_CONFIG });
     }
