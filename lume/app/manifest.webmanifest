@@ -1,0 +1,9 @@
+{
+  "name": "Lume",
+  "short_name": "Lume",
+  "start_url": ".",
+  "display": "standalone",
+  "lang": "pt-BR",
+  "background_color": "#FBFAF7",
+  "theme_color": "#7D2E40"
+}

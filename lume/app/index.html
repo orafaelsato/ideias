@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="theme-color" content="#7D2E40">
+<title>Lume</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div id="offline" class="faixa" role="status" hidden>Você está sem internet.</div>
+<p id="aviso" class="faixa" role="alert" hidden></p>
+<nav id="nav" aria-label="Principal" hidden>
+  <a href="#descobrir">Descobrir</a>
+  <a href="#matches">Matches</a>
+  <a href="#conta">Conta</a>
+</nav>
+<main>
+  <section id="tela-config" hidden>
+    <h1>Lume</h1>
+    <p>Este app ainda não está configurado.</p>
+  </section>
+
+  <section id="tela-entrar" hidden>
+    <h1>Entrar no Lume</h1>
+    <p>O Lume é só para convidados. Digite o e-mail em que você recebeu o convite e enviamos um link de acesso.</p>
+    <form id="form-entrar" novalidate>
+      <label for="entrar-email">E-mail</label>
+      <input id="entrar-email" name="email" type="email" autocomplete="email" required>
+      <button type="submit">Enviar link</button>
+    </form>
+    <p id="entrar-status" role="status"></p>
+  </section>
+
+  <section id="tela-consentimento" hidden>
+    <h1>Antes de começar</h1>
+    <p>Para funcionar, o Lume guarda seu gênero, por quem você se interessa, suas fotos e suas conversas. São dados sensíveis.</p>
+    <p>Eles servem só para mostrar você a pessoas compatíveis e conectar vocês dentro do Lume. Ficam guardados num serviço que pode operar fora do Brasil.</p>
+    <p>Quem responde por esses dados é o responsável pelo Lume. Você pode apagar tudo a qualquer momento, na tela Conta.</p>
+    <button id="consentir" type="button">Concordo</button>
+    <button id="recusar" type="button" class="secundario">Não concordo</button>
+  </section>
+
+  <section id="tela-perfil" hidden>
+    <h1>Seu perfil</h1>
+    <form id="form-perfil" novalidate>
+      <label for="nickname">Apelido</label>
+      <input id="nickname" name="nickname" maxlength="30" autocomplete="nickname" required>
+      <label for="birth_year">Ano de nascimento</label>
+      <input id="birth_year" name="birth_year" type="number" inputmode="numeric" required>
+      <fieldset>
+        <legend>Seu gênero</legend>
+        <label><input type="radio" name="gender" value="mulher"> Mulher</label>
+        <label><input type="radio" name="gender" value="homem"> Homem</label>
+        <label><input type="radio" name="gender" value="nao_binaria"> Pessoa não binária</label>
+      </fieldset>
+      <fieldset>
+        <legend>Você se interessa por</legend>
+        <label><input type="checkbox" name="interested_in" value="mulher"> Mulheres</label>
+        <label><input type="checkbox" name="interested_in" value="homem"> Homens</label>
+        <label><input type="checkbox" name="interested_in" value="nao_binaria"> Pessoas não binárias</label>
+      </fieldset>
+      <label for="answer_trust">O que faz você confiar em alguém?</label>
+      <textarea id="answer_trust" name="answer_trust" maxlength="280" rows="3" required></textarea>
+      <label for="answer_conversation">Uma conversa que você não esqueceu</label>
+      <textarea id="answer_conversation" name="answer_conversation" maxlength="280" rows="3" required></textarea>
+      <label for="answer_sunday">Como é um domingo bom</label>
+      <textarea id="answer_sunday" name="answer_sunday" maxlength="280" rows="3" required></textarea>
+      <label for="foto">Foto</label>
+      <p id="foto-ajuda" class="ajuda">Antes do match, as pessoas veem só uma versão borrada.</p>
+      <input id="foto" name="foto" type="file" accept="image/*" aria-describedby="foto-ajuda">
+      <img id="previa-borrada" alt="Prévia da sua foto borrada" width="160" height="160" hidden>
+      <button type="submit">Salvar</button>
+    </form>
+  </section>
+
+  <section id="tela-descobrir" hidden>
+    <h1>Descobrir</h1>
+    <article id="card" hidden>
+      <img id="card-foto" alt="Foto borrada" width="240" height="240">
+      <h2 id="card-nome"></h2>
+      <dl>
+        <dt>O que faz você confiar em alguém?</dt><dd id="card-trust"></dd>
+        <dt>Uma conversa que você não esqueceu</dt><dd id="card-conversation"></dd>
+        <dt>Como é um domingo bom</dt><dd id="card-sunday"></dd>
+      </dl>
+      <div class="acoes">
+        <button id="passar" type="button" class="secundario">Passar</button>
+        <button id="curtir" type="button">Curtir</button>
+      </div>
+    </article>
+    <p id="deck-vazio" hidden>Por enquanto é só. Volte depois.</p>
+  </section>
+
+  <section id="tela-matches" hidden>
+    <h1>Matches</h1>
+    <ul id="lista-matches"></ul>
+    <p id="matches-vazio" hidden>Nenhum match ainda.</p>
+  </section>
+
+  <section id="tela-conversa" hidden>
+    <h1 id="conversa-nome">Conversa</h1>
+    <ol id="mensagens" aria-live="polite"></ol>
+    <form id="form-mensagem" novalidate>
+      <label for="texto">Mensagem</label>
+      <textarea id="texto" name="texto" maxlength="1000" rows="2" required></textarea>
+      <button type="submit">Enviar</button>
+    </form>
+    <div class="acoes">
+      <button id="bloquear" type="button" class="secundario">Bloquear</button>
+      <button id="denunciar" type="button" class="secundario">Denunciar</button>
+    </div>
+    <form id="form-denuncia" novalidate hidden>
+      <label for="motivo">O que aconteceu?</label>
+      <textarea id="motivo" name="motivo" maxlength="500" rows="3" required></textarea>
+      <button type="submit">Enviar denúncia</button>
+    </form>
+  </section>
+
+  <section id="tela-conta" hidden>
+    <h1>Conta</h1>
+    <p><a href="#perfil">Editar perfil</a></p>
+    <button type="button" class="sair secundario">Sair</button>
+    <h2>Apagar minha conta</h2>
+    <p>Isso apaga na hora seu perfil, suas fotos, curtidas, matches e conversas. Não tem volta.</p>
+    <form id="form-apagar" novalidate>
+      <label for="confirmacao">Digite apagar para confirmar</label>
+      <input id="confirmacao" name="confirmacao" autocomplete="off">
+      <button type="submit">Apagar minha conta</button>
+    </form>
+  </section>
+
+  <section id="tela-suspensa" hidden>
+    <h1>Sua conta está suspensa.</h1>
+    <button type="button" class="sair secundario">Sair</button>
+  </section>
+</main>
+</body>
+</html>
