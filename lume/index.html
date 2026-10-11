@@ -29,15 +29,19 @@
 
     <section id="lista">
       <h2>Entre na lista de espera</h2>
-      <form id="waitlist">
+      <form id="waitlist" novalidate>
         <label for="email">E-mail</label>
         <input id="email" name="email" type="email" required>
         <label for="city">Cidade</label>
         <input id="city" name="city" required>
+        <input id="consent" type="checkbox" required>
+        <label for="consent">Autorizo o Lume a guardar meu e-mail e minha cidade, que podem revelar algo sobre minha orientação, só para me enviar um convite quando o Lume abrir na minha cidade. Posso pedir para excluir meus dados a qualquer momento, respondendo a qualquer e-mail do Lume com a palavra “excluir”.</label>
         <button type="submit">Entrar na lista</button>
+        <p id="status" role="status" aria-live="polite"></p>
       </form>
       <p>Pedimos só e-mail e cidade. Quando o Lume abrir na sua cidade, você recebe um convite.</p>
     </section>
   </main>
+  <script src="form.js"></script>
 </body>
 </html>
