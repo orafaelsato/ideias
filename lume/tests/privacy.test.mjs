@@ -39,5 +39,24 @@ const tokens = await page.evaluate(() => {
 });
 assert.deepStrictEqual(tokens, ['#FBFAF7', '#1C1A17', '#57514A', '#7D2E40']);
 
+// 5. The page explains demisexuality before asking for anything.
+const h1 = await page.textContent('h1');
+assert.ok(h1 && h1.trim().length > 0, 'h1 must not be empty');
+
+const explica = await page.$('#o-que-e');
+assert.ok(explica, 'section #o-que-e must exist');
+const texto = (await page.textContent('#o-que-e')).trim();
+assert.ok(texto.length >= 200, `explanation must be substantial — got ${texto.length} chars`);
+
+// The explanation comes before the form in document order.
+const ordem = await page.evaluate(() => {
+  const e = document.querySelector('#o-que-e'), f = document.querySelector('#waitlist');
+  return e.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING ? 'antes' : 'depois';
+});
+assert.strictEqual(ordem, 'antes', 'explanation must precede the form');
+
+// Exactly one h1.
+assert.strictEqual((await page.$$('h1')).length, 1, 'exactly one h1');
+
 console.log('privacy: all assertions passed');
 await browser.close();
