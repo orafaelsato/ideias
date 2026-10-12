@@ -154,9 +154,9 @@ primeiro.
 | `deck()` | até 5 cards: `id`, apelido, idade, 3 respostas. Só alvos com `can_see`, que o viewer ainda não curtiu nem passou. Ordem: `last_seen_at` mais recente primeiro |
 | `my_matches()` | ver `matches` acima |
 | `want_to_chat(match_id)` | marca o flag do próprio lado como verdadeiro |
-| `block(user_id)` | grava o bloqueio; apaga o match entre os dois (e as mensagens, em cascata) **se não houver denúncia ligada a ele** |
+| `block(user_id)` | grava o bloqueio. O match e as mensagens somem para os dois (todas as leituras filtram bloqueio) mas ficam guardados por 30 dias |
 | `report(match_id, reason)` | grava a denúncia e o bloqueio; mantém o match e as mensagens para revisão |
-| `touch()` | atualiza `last_seen_at` |
+| `touch()` | atualiza `last_seen_at` e apaga conversas com bloqueio de mais de 30 dias e sem denúncia |
 | `delete_my_account()` | apaga `auth.users` da própria pessoa; o resto cai em cascata |
 | `resolve_report(report_id)` | **só para o dono**, rodada no SQL editor: apaga o match denunciado (e as mensagens) e a denúncia. Revogada de `authenticated` |
 
@@ -230,7 +230,7 @@ Navegação fixa entre Descobrir, Matches e Conta depois do perfil completo.
 
 | Situação | O que acontece |
 |---|---|
-| Bloqueio sem denúncia | Match e mensagens apagados para os dois lados |
+| Bloqueio sem denúncia | Match e mensagens somem para os dois lados e são apagados 30 dias depois do bloqueio. Nesse prazo, quem foi bloqueado pode pedir ao dono que analise a conversa |
 | Denúncia | Match e mensagens mantidos, invisíveis para os dois, até `resolve_report` |
 | Desfazer match | Não existe nesta fatia; é bloquear |
 | Apagar conta | Tudo da pessoa apagado na hora; denúncias feitas contra ela perdem o vínculo |
@@ -301,7 +301,7 @@ Cada regra tem um teste que **tenta burlá-la**:
 - ler mensagens de match alheio;
 - ler a foto nítida sem match, e a borrada sem `can_see` nem match;
 - escrever na pasta de outra pessoa no Storage;
-- `block` apagar a conversa; `report` mantê-la;
+- `block` esconder a conversa dos dois e guardá-la; `touch` apagar só bloqueios com mais de 30 dias e sem denúncia;
 - conta suspensa perder todo acesso;
 - `delete_my_account` apagar tudo em cascata;
 - `authenticated` chamar `resolve_report`.

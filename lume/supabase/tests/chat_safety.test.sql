@@ -53,17 +53,39 @@ select test.ok((select count(*) from public.reports where reporter = :'ana' and 
 select test.ok(exists (select 1 from public.blocks where blocker = :'ana' and blocked = :'hugo'), 'report blocks');
 select test.ok((select count(*) from public.messages where match_id = :m2) = 2, 'reported conversation kept, even after a block');
 
--- Block without a report deletes the conversation.
+-- Block without a report hides the conversation from both people and keeps
+-- it for 30 days, so the blocked person can still ask the owner for review.
 update public.matches set a_wants_chat = true, b_wants_chat = true where id = :m1;
 insert into public.messages (match_id, sender, body) values (:m1, :'beto', 'oi ana');
 set role authenticated;
 set request.jwt.claim.sub = :'ana';
 select test.expect_error(format('select public.block(%L)', :'ana'), 'P0001', 'self block');
 select public.block(:'beto');
-select test.ok((select count(*) from public.my_matches()) = 0, 'blocked match disappears');
+select test.ok((select count(*) from public.my_matches()) = 0, 'blocked match disappears for the blocker');
+select test.ok((select count(*) from public.messages where match_id = :m1) = 0, 'blocker no longer reads the conversation');
+set request.jwt.claim.sub = :'beto';
+select test.ok((select count(*) from public.my_matches()) = 0, 'blocked match disappears for the blocked person');
+select test.ok((select count(*) from public.messages where match_id = :m1) = 0, 'blocked person no longer reads the conversation');
+select test.expect_error(format('insert into public.messages (match_id, body) values (%s, %L)', :m1, 'ainda aí?'), '42501', 'blocked person writes after the block');
 reset role;
-select test.ok(not exists (select 1 from public.matches where id = :m1), 'block deletes the match');
-select test.ok(not exists (select 1 from public.messages where match_id = :m1), 'block deletes the conversation');
+select test.ok(exists (select 1 from public.matches where id = :m1), 'block keeps the match for review');
+select test.ok((select count(*) from public.messages where match_id = :m1) = 1, 'block keeps the conversation for review');
+
+-- Any touch() purges blocked conversations older than 30 days, never reported ones.
+set role authenticated;
+set request.jwt.claim.sub = :'caio';
+select public.touch();
+reset role;
+select test.ok(exists (select 1 from public.matches where id = :m1), 'a recent block is not purged');
+update public.blocks set created_at = now() - interval '31 days';
+set role authenticated;
+set request.jwt.claim.sub = :'caio';
+select public.touch();
+reset role;
+select test.ok(not exists (select 1 from public.matches where id = :m1)
+           and not exists (select 1 from public.messages where match_id = :m1), 'a block older than 30 days purges the conversation');
+select test.ok(exists (select 1 from public.matches where id = :m2)
+           and (select count(*) from public.messages where match_id = :m2) = 2, 'a reported conversation is never purged');
 
 -- Only the owner resolves reports.
 set role authenticated;

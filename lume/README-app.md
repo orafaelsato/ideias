@@ -16,6 +16,7 @@ guarda dado sensível (gênero, interesse, fotos, conversas).
    - `lume/supabase/migrations/002_discovery.sql`
    - `lume/supabase/migrations/003_chat_safety.sql`
    - `lume/supabase/migrations/004_storage.sql`
+   - `lume/supabase/migrations/005_block_retention.sql`
 3. Em **Authentication → Sign In / Providers → Email**, mantenha e-mail
    ligado e **desligue "Allow new users to sign up"**.
 4. Em **Authentication → URL Configuration**, ponha em **Site URL** o
@@ -121,6 +122,18 @@ user**. Nas etapas abaixo que falam só de A e B, repita com C e D onde indicado
 
 - Denúncia chega por e-mail. Abra **Table Editor → reports** e
   **messages** (filtre pelo `match_id`).
+- Alguém diz que foi assediado e depois bloqueado (sem conseguir denunciar
+  pelo app): a conversa some para os dois, mas fica guardada por 30 dias.
+  Ache o bloqueio em **Table Editor → blocks**, o match do par em
+  **matches** (`user_a` e `user_b`) e as mensagens em **messages**. Para
+  guardar a conversa além dos 30 dias, crie uma denúncia para ela no SQL
+  Editor:
+
+  ```
+  insert into public.reports (reporter, reported, match_id, reason)
+  values ('ID-DE-QUEM-PEDIU', 'ID-DA-OUTRA-PESSOA', ID-DO-MATCH, 'pedido feito ao responsável');
+  ```
+
 - Suspender: `status = 'suspenso'` em `profiles`.
 - Encerrar a denúncia: `select public.resolve_report(ID);` — apaga a
   conversa e a denúncia. ID é o número da coluna `id` da denúncia em **reports**.
